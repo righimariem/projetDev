@@ -12,6 +12,7 @@ export default function MessagesPage() {
   const conversations = useDemo((s) => s.conversations)
   const sendMessage = useDemo((s) => s.sendMessage)
   const markRead = useDemo((s) => s.markConversationRead)
+  const refreshConversations = useDemo((s) => s.refreshConversations)
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -37,8 +38,7 @@ export default function MessagesPage() {
           search
             ? `${c.other?.name} ${c.listing?.title ?? ''}`.toLowerCase().includes(search.toLowerCase())
             : true,
-        )
-        .sort((a, b) => b.messages.length - a.messages.length),
+        ),
     [conversations, users, listings, user, search],
   )
 
@@ -48,6 +48,13 @@ export default function MessagesPage() {
     if (active) markRead(active.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void refreshConversations()
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [refreshConversations])
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
@@ -73,10 +80,10 @@ export default function MessagesPage() {
           </p>
         </div>
         <button
-          onClick={() => showToast('Demo conversations are stored in this browser only.')}
+          onClick={() => showToast('Conversations are synced with the Homey API every 15 seconds.')}
           className="btn btn-outline btn-sm"
         >
-          <Info size={12} /> Demo conversations
+          <Info size={12} /> Live conversations
         </button>
       </div>
 
@@ -166,8 +173,8 @@ export default function MessagesPage() {
               </div>
 
               <div className="border-b border-line-soft bg-[#faf8f1] px-4 py-2 text-center text-[9.5px] text-muted">
-                <Info size={10} className="mr-1 inline" /> This conversation is part of the Homey
-                demo. Messages are kept in memory only and are never sent to a real person.
+                <Info size={10} className="mr-1 inline" /> Messages are saved to the Homey database
+                and delivered to the other participant.
               </div>
 
               <div className="flex-1 space-y-3 overflow-y-auto px-4 py-5">

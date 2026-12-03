@@ -19,8 +19,10 @@ VILLES = {
     'Bizerte': (300, 850), 'Gabès': (250, 700), 'Nabeul': (350, 1100),
     'Djerba': (500, 1800),
 }
+# Quartiers génériques : jamais le nom d'une autre ville, pour que le filtre
+# par ville reste cohérent avec ce qui est affiché sur la carte.
 QUARTIERS = ['Centre', 'Résidence Les Pins', 'Boulevard Principal', 'Cité El Wafa',
-             'Route de l Auditorium', 'Résidence Ennasr', 'Sidi Bou Said']
+             'Route de l Auditorium', 'Résidence Ennasr', 'Centre Ville']
 TITRES = [
     'Appartement lumineux', 'Studio meublé', 'Grand T3 avec balcon',
     'Maison familiale', 'Appartement rénové', 'Duplex moderne',

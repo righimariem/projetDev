@@ -15,6 +15,8 @@ class LogementFilter(django_filters.FilterSet):
     surface_min = django_filters.NumberFilter(field_name='surface', lookup_expr='gte')
     surface_max = django_filters.NumberFilter(field_name='surface', lookup_expr='lte')
     meuble = django_filters.BooleanFilter(field_name='meuble')
+    near_metro = django_filters.BooleanFilter(field_name='near_metro')
+    quiet = django_filters.BooleanFilter(field_name='quiet')
     etat = django_filters.CharFilter(field_name='etat')
     equipements = django_filters.CharFilter(method='filter_equipements')
     disponible_a = django_filters.DateFilter(field_name='disponible_de', lookup_expr='lte')

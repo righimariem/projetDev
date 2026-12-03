@@ -12,6 +12,9 @@ class CustomUser(AbstractUser):
 
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.LOCATAIRE)
     telephone = models.CharField(max_length=30, blank=True)
+    ville = models.CharField(max_length=100, blank=True)
+    bio = models.TextField(blank=True)
+    avatar = models.CharField(max_length=200, blank=True)
     # US4.2 : suspension/blocage par l'administrateur
     is_suspended = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -51,6 +54,9 @@ class ProfilLocataire(models.Model):
     equipements_desires = models.CharField(
         max_length=200, blank=True, help_text='ex. Wifi, Climatisation, Parking'
     )
+    meuble = models.BooleanField(default=True)
+    pres_metro = models.BooleanField(default=True)
+    calme = models.BooleanField(default=True)
     # Critères colocation (F3)
     mode_recherche = models.CharField(
         max_length=20, choices=ModeRecherche.choices, default=ModeRecherche.INDEFINI
@@ -63,6 +69,11 @@ class ProfilLocataire(models.Model):
     horaires = models.CharField(max_length=10, choices=Horaires.choices, default=Horaires.SOIR)
     visiteurs = models.CharField(max_length=100, blank=True)
     habitudes = models.TextField(blank=True)
+    # Profil public de colocation (F4)
+    age = models.PositiveSmallIntegerField(null=True, blank=True)
+    profession = models.CharField(max_length=120, blank=True)
+    bio = models.TextField(blank=True)
+    lifestyle = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return f'Préférences de {self.user.username}'

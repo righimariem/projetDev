@@ -58,6 +58,38 @@ class Message(models.Model):
         return f'{self.expediteur.username}: {self.contenu[:40]}'
 
 
+class DemandeVisite(models.Model):
+    """Demande de visite d'un locataire pour une annonce (persistée en base)."""
+
+    class Statut(models.TextChoices):
+        EN_ATTENTE = 'en_attente', 'En attente'
+        ACCEPTEE = 'acceptee', 'Acceptée'
+        REFUSEE = 'refusee', 'Refusée'
+
+    logement = models.ForeignKey(
+        'listings.Logement', on_delete=models.CASCADE, related_name='demandes_visite'
+    )
+    locataire = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='demandes_visite'
+    )
+    proprietaire = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='demandes_visite_recues',
+    )
+    message = models.TextField()
+    date_souhaitee = models.DateField(null=True, blank=True)
+    statut = models.CharField(
+        max_length=15, choices=Statut.choices, default=Statut.EN_ATTENTE
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Visite logement {self.logement_id} par {self.locataire_id} ({self.statut})'
+
+
 class Notification(models.Model):
     """Notification utilisateur (US9.4–9.6) : matching, invitation, message, annonce…"""
 

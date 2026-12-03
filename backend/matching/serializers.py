@@ -14,7 +14,8 @@ class ResumeLocataireSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'first_name', 'last_name']
+        fields = ['id', 'username', 'first_name', 'last_name', 'ville', 'bio', 'avatar',
+                  'date_joined']
 
 
 class ColocProfilSerializer(serializers.ModelSerializer):
@@ -24,6 +25,7 @@ class ColocProfilSerializer(serializers.ModelSerializer):
             'mode_recherche', 'veut_colocation', 'budget_min', 'budget_max',
             'ville', 'disponibilite', 'fumeur', 'animaux', 'niveau_proprete',
             'niveau_bruit', 'horaires', 'visiteurs', 'habitudes',
+            'meuble', 'pres_metro', 'calme', 'age', 'profession', 'bio', 'lifestyle',
         ]
 
 

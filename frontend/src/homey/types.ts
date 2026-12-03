@@ -99,12 +99,15 @@ export type AlertStatus = 'open' | 'review' | 'resolved'
 
 export interface AiAlert {
   id: string
+  rawId?: string
+  source?: 'anomaly' | 'incoherence'
   listingId: string
   type: string
   severity: AlertSeverity
   status: AlertStatus
   flaggedAt: string
   note: string
+  detail?: string
 }
 
 export interface DemoNotification {

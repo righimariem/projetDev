@@ -98,7 +98,8 @@ def test_proprietaire_peut_creer(client, proprietaire):
     }, format='json')
     assert resp.status_code == status.HTTP_201_CREATED
     obj = Logement.objects.get(titre='Mon T2')
-    assert obj.proprietaire == proprietaire and obj.statut == Logement.Statut.ACTIF
+    # Une nouvelle annonce passe par la file de validation humaine.
+    assert obj.proprietaire == proprietaire and obj.statut == Logement.Statut.EN_ATTENTE
 
 
 def test_proprietaire_ne_peut_modifier_annonces_autres(client, proprietaire, django_user_model):

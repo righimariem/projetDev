@@ -14,10 +14,14 @@ import unicodedata
 
 # --- Lexiques ---------------------------------------------------------------
 
+# Les 24 gouvernorats + villes du Grand Tunis présentes dans les annonces.
 VILLES = [
     'Tunis', 'Ariana', 'La Marsa', 'Marsa', 'Sfax', 'Sousse', 'Monastir',
     'Bizerte', 'Gabès', 'Nabeul', 'Djerba', 'Ben Arous', 'La Goulette',
     'Ennasr', 'Mégrine', 'Rades', 'Hammamet', 'Kairouan', 'Gafsa',
+    'Gammarth', 'Sidi Bou Said', 'Carthage', 'Manouba', 'Mahdia',
+    'Kasserine', 'Sidi Bouzid', 'Médenine', 'Tataouine', 'Tozeur',
+    'Kébili', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Zaghouan',
 ]
 
 # synonyme → nom d'équipement tel que stocké en base

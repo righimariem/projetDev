@@ -131,6 +131,39 @@ export function scoreRoommate(
   }
 }
 
+/** Les 24 gouvernorats plus les villes du Grand Tunis déjà présentes dans les annonces. */
+export const TUNISIA_CITIES = [
+  'Ariana',
+  'Tunis',
+  'La Marsa',
+  'Gammarth',
+  'Sidi Bou Said',
+  'Carthage',
+  'Ben Arous',
+  'Manouba',
+  'Bizerte',
+  'Nabeul',
+  'Hammamet',
+  'Sousse',
+  'Monastir',
+  'Mahdia',
+  'Sfax',
+  'Kairouan',
+  'Kasserine',
+  'Sidi Bouzid',
+  'Gabès',
+  'Médenine',
+  'Tataouine',
+  'Gafsa',
+  'Tozeur',
+  'Kébili',
+  'Béja',
+  'Jendouba',
+  'Le Kef',
+  'Siliana',
+  'Zaghouan',
+] as const
+
 const CITY_ALIASES: Record<string, string> = {
   menzah: 'Ariana',
   ennasr: 'Ariana',
@@ -147,6 +180,12 @@ const CITY_ALIASES: Record<string, string> = {
   'ben arous': 'Ben Arous',
   'sidi bou said': 'Sidi Bou Said',
 }
+
+for (const city of TUNISIA_CITIES) {
+  CITY_ALIASES[city.toLowerCase()] = city
+  CITY_ALIASES[city.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()] = city
+}
+CITY_ALIASES.marsa = 'La Marsa'
 
 /** Interprétation locale d'une phrase en critères structurés (F8). */
 export function parseQuery(input: string): SearchCriteria {

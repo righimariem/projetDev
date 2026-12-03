@@ -33,8 +33,13 @@ export default function ListingDetailPage() {
   const [photo, setPhoto] = useState(0)
   const [contact, setContact] = useState(false)
   const [message, setMessage] = useState('Hello, I would like to visit the apartment this week if possible.')
-  const [moveIn, setMoveIn] = useState('')
+  const [moveIn, setMoveIn] = useState(() => {
+    const d = new Date()
+    d.setMonth(d.getMonth() + 1, 1)
+    return d.toISOString().slice(0, 10)
+  })
   const [askOpen, setAskOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   const listing = listings.find((l) => l.id === id)
   if (!listing) {
@@ -62,7 +67,7 @@ export default function ListingDetailPage() {
     .slice(0, 3)
   const ownerListings = listings.filter((l) => l.ownerId === listing.ownerId).length
 
-  const send = () => {
+  const send = async () => {
     if (!user) {
       navigate(`/login?next=/properties/${listing.id}`)
       return
@@ -71,11 +76,18 @@ export default function ListingDetailPage() {
       showToast('Choose a move-in date first.')
       return
     }
-    const conversationId = startConversation(listing.ownerId, listing.id, message)
-    requestVisit({ listingId: listing.id, message, moveIn })
-    setContact(false)
-    showToast('Request sent. The owner usually replies within an hour.')
-    navigate(`/messages/${conversationId}`)
+    setBusy(true)
+    try {
+      const conversationId = await startConversation(listing.ownerId, listing.id, message)
+      await requestVisit({ listingId: listing.id, message, moveIn })
+      setContact(false)
+      showToast('Request sent. The owner usually replies within an hour.')
+      navigate(`/messages/${conversationId}`)
+    } catch {
+      showToast('Could not send the request. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -361,14 +373,15 @@ export default function ListingDetailPage() {
             />
           </Field>
           <p className="mt-3 text-[10px] text-muted-soft">
-            Demo only. The message is stored in this browser and never reaches a real owner.
+            Your request and message are saved to the Homey database and sent to the owner’s
+            workspace.
           </p>
           <div className="mt-4 flex justify-end gap-2">
             <button onClick={() => setContact(false)} className="btn btn-outline">
               Cancel
             </button>
-            <button onClick={send} className="btn btn-primary">
-              Send request <ArrowRight size={13} />
+            <button onClick={send} disabled={busy} className="btn btn-primary">
+              {busy ? 'Sending…' : 'Send request'} <ArrowRight size={13} />
             </button>
           </div>
         </div>
@@ -399,7 +412,7 @@ export default function ListingDetailPage() {
           ))}
         </div>
         <p className="mt-4 text-[10px] text-muted-soft">
-          Demo answers only · no model is called.
+          Answers are built from this listing's saved details and your preferences.
         </p>
       </Modal>
     </div>

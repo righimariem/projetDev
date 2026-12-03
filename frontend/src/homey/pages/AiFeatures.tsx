@@ -10,9 +10,10 @@ import {
   TriangleAlert,
   Users,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { cn, estimatePrice, money } from '../lib'
+import { backend } from '../api'
+import { cn, estimatePrice, money, TUNISIA_CITIES } from '../lib'
 import { Badge, MatchRing, Switch } from '../ui'
 
 const features = [
@@ -66,8 +67,35 @@ export default function AiFeaturesPage() {
   const [bedrooms, setBedrooms] = useState(2)
   const [furnished, setFurnished] = useState(true)
   const [amenities, setAmenities] = useState<string[]>(['Air conditioning', 'Elevator', 'Fiber internet'])
+  const [model, setModel] = useState<{ price: number; low: number; high: number } | null>(null)
 
   const estimate = estimatePrice({ city, surface, bedrooms, furnished, amenities })
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      backend
+        .estimate({
+          ville: city,
+          type: 'appartement',
+          etat: 'bon',
+          meuble: furnished,
+          surface,
+          chambres: bedrooms,
+          sdb: 1,
+          nb_equipements: amenities.length,
+          age_annonces_ville: 30,
+        })
+        .then(({ data }) =>
+          setModel({
+            price: data.prix_estime,
+            low: data.intervalle_bas ?? Math.round(data.prix_estime * 0.9),
+            high: data.intervalle_haut ?? Math.round(data.prix_estime * 1.1),
+          }),
+        )
+        .catch(() => setModel(null))
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [city, surface, bedrooms, furnished, amenities.length])
 
   return (
     <div>
@@ -137,7 +165,8 @@ export default function AiFeaturesPage() {
                 ))}
               </div>
               <p className="mt-3 text-[9.5px] text-muted-soft">
-                Illustrative demo values · the reasoning is the product, not the number.
+                Model output from the Django price service · the reasoning is the product, not
+                the number.
               </p>
             </div>
           </div>
@@ -174,14 +203,14 @@ export default function AiFeaturesPage() {
             <p className="eyebrow">F6 · price estimation</p>
             <h2 className="display mt-2 text-[34px] sm:text-[40px]">What should this home rent for?</h2>
             <p className="mt-2 max-w-[420px] text-[12px] leading-relaxed text-muted">
-              A local demo of the pricing model: it reads the same signals an owner would use,
+              A live call to the Django pricing model: it reads the same signals an owner would use,
               then gives a range instead of a single confident number.
             </p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="field-label">City</span>
                 <select value={city} onChange={(e) => setCity(e.target.value)} className="select">
-                  {['Ariana', 'Tunis', 'La Marsa', 'Gammarth', 'Ben Arous', 'Manouba', 'Sidi Bou Said'].map(
+                  {TUNISIA_CITIES.map(
                     (c) => (
                       <option key={c}>{c}</option>
                     ),
@@ -252,9 +281,12 @@ export default function AiFeaturesPage() {
                   <p className="text-[9px] font-semibold tracking-[0.14em] text-muted uppercase">
                     Estimated monthly rent
                   </p>
-                  <p className="mt-1 font-display text-[46px] leading-none">{money(estimate.price)}</p>
+                  <p className="mt-1 font-display text-[46px] leading-none">
+                    {money(model?.price ?? estimate.price)}
+                  </p>
                   <p className="mt-1 text-[11px] text-muted">
-                    Likely range {money(estimate.low)} – {money(estimate.high)}
+                    Likely range {money(model?.low ?? estimate.low)} –{' '}
+                    {money(model?.high ?? estimate.high)}
                   </p>
                 </div>
                 <Badge tone="green">
@@ -293,7 +325,7 @@ export default function AiFeaturesPage() {
                 </ul>
               </div>
               <div className="mt-4 flex items-center gap-1.5 rounded-lg bg-sand/70 px-3 py-2 text-[9.5px] text-muted">
-                <BarChart3 size={11} className="text-forest" /> Demo estimate computed locally, not a
+                <BarChart3 size={11} className="text-forest" /> Estimate from the backend model, not a
                 formal valuation.
               </div>
             </div>

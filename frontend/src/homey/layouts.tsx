@@ -27,7 +27,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from './lib'
-import { findUser, useCurrentUser, useDemo } from './store'
+import { useCurrentUser, useDemo } from './store'
 import { Avatar, Badge, Logo } from './ui'
 
 const publicNav = [
@@ -116,9 +116,7 @@ function NotificationsBell({ light = false }: { light?: boolean }) {
 
 function AvatarMenu() {
   const user = useCurrentUser()
-  const users = useDemo((s) => s.users)
   const logout = useDemo((s) => s.logout)
-  const loginAs = useDemo((s) => s.loginAs)
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const ref = useOutside<HTMLDivElement>(() => setOpen(false))
@@ -146,6 +144,7 @@ function AvatarMenu() {
           <div className="my-1 h-px bg-line-soft" />
           {[
             { to: '/profile', label: 'Your profile', icon: User },
+            { to: '/preferences', label: 'My preferences', icon: Settings },
             { to: '/profile?tab=favorites', label: 'Saved homes', icon: Heart },
             { to: '/messages', label: 'Messages', icon: MessageSquare },
           ].map((item) => (
@@ -177,33 +176,9 @@ function AvatarMenu() {
             </Link>
           )}
           <div className="my-1 h-px bg-line-soft" />
-          <p className="px-2.5 pt-1 pb-1 text-[10px] font-semibold tracking-[0.14em] text-muted-soft uppercase">
-            Preview a role
+          <p className="px-2.5 py-1 text-[10px] text-muted-soft">
+            Signed in to the Homey API · changes are saved to the database.
           </p>
-          {[
-            { role: 'tenant' as const, label: 'Tenant view', icon: UserRound },
-            { role: 'owner' as const, label: 'Owner dashboard', icon: Building2 },
-            { role: 'admin' as const, label: 'Administrator panel', icon: Users },
-          ].map((item) => {
-            const target = users.find((u) => u.role === item.role)
-            return (
-              <button
-                key={item.role}
-                onClick={() => {
-                  if (target) loginAs(target.id)
-                  navigate(item.role === 'tenant' ? '/' : item.role === 'owner' ? '/owner' : '/admin')
-                  setOpen(false)
-                }}
-                className={cn(
-                  'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-cream',
-                  user.role === item.role ? 'text-forest' : 'text-muted',
-                )}
-              >
-                <item.icon size={14} /> {item.label}
-              </button>
-            )
-          })}
-          <p className="px-2.5 py-1 text-[10px] text-muted-soft">Demo accounts only. Nothing is authenticated by a server.</p>
           <div className="my-1 h-px bg-line-soft" />
           <button
             onClick={() => {
@@ -256,8 +231,8 @@ export function PublicLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1.5">
-            <span className="mr-1 hidden items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[9px] font-semibold tracking-[0.12em] text-clay uppercase sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-clay" /> Demo
+            <span className="mr-1 hidden items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[9px] font-semibold tracking-[0.12em] text-forest uppercase sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Live data
             </span>
             <Link
               to="/properties"
@@ -375,9 +350,9 @@ export function PublicLayout() {
             <span>© 2026 Homey. Renting, thoughtfully.</span>
             <span className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-clay" /> Demo environment
+                <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Secured with JWT
               </span>
-              <span>Data stays in this browser</span>
+              <span>Data stored in the Homey database</span>
             </span>
           </div>
         </div>
@@ -497,10 +472,10 @@ export function WorkspaceLayout({ role }: { role: 'owner' | 'admin' }) {
         <div className="space-y-3 px-4 py-4">
           <div className="rounded-xl border border-line bg-white/70 p-3">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.1em] text-forest uppercase">
-              <Sparkles size={11} /> Demo mode
+              <Sparkles size={11} /> Connected
             </p>
             <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
-              Actions update local demo data only.
+              Every action is saved to the Homey database through the API.
             </p>
           </div>
           <Link
@@ -545,7 +520,7 @@ export function WorkspaceLayout({ role }: { role: 'owner' | 'admin' }) {
           </div>
           <div className="ml-auto flex items-center gap-2">
             <Badge tone="outline" className="hidden sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-clay" /> Demo data
+              <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Live data
             </Badge>
             <NotificationsBell />
             <Link
@@ -586,14 +561,17 @@ export function WorkspaceLayout({ role }: { role: 'owner' | 'admin' }) {
 export function RequireRole({ role, children }: { role: 'tenant' | 'owner' | 'admin'; children: ReactNode }) {
   const user = useCurrentUser()
   const location = useLocation()
-  const users = useDemo((s) => s.users)
-  const loginAs = useDemo((s) => s.loginAs)
+  const logout = useDemo((s) => s.logout)
+  const navigate = useNavigate()
 
   if (!user) {
     return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />
   }
+  // Un administrateur reste dans la console d'administration.
+  if (role === 'owner' && user.role === 'admin') {
+    return <Navigate to="/admin" replace />
+  }
   if (user.role !== role && user.role !== 'admin') {
-    const target = findUser(users, users.find((u) => u.role === role)?.id)
     return (
       <div className="min-h-screen bg-cream">
         <div className="container-page flex h-[76px] items-center border-b border-line">
@@ -602,16 +580,23 @@ export function RequireRole({ role, children }: { role: 'tenant' | 'owner' | 'ad
           </Link>
         </div>
         <div className="mx-auto max-w-lg px-6 py-20 text-center">
-          <p className="eyebrow">Demo role switch</p>
+          <p className="eyebrow">Restricted area</p>
           <p className="mt-3 font-display text-4xl leading-tight">
             This area is for {role === 'owner' ? 'owners' : role === 'admin' ? 'administrators' : 'tenants'}.
           </p>
           <p className="mt-2 text-sm text-muted">
-            You are signed in as {user.name} ({user.role}). In the demo you can switch accounts
-            instantly — no password needed.
+            You are signed in as {user.name} ({user.role}). Sign in with an{' '}
+            {role === 'owner' ? 'owner' : role === 'admin' ? 'administrator' : 'tenant'} account to
+            continue.
           </p>
-          <button onClick={() => target && loginAs(target.id)} className="btn btn-primary mt-5">
-            Continue as {target?.name}
+          <button
+            onClick={() => {
+              logout()
+              navigate(`/login?next=${encodeURIComponent(location.pathname)}`)
+            }}
+            className="btn btn-primary mt-5"
+          >
+            Sign in with another account
           </button>
           <div className="mt-3">
             <Link to="/" className="text-[11px] text-muted hover:text-forest">

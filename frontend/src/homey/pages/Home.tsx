@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { defaultPrefs, money, scoreListing, searchListings } from '../lib'
+import { defaultPrefs, money, scoreListing, searchListings, TUNISIA_CITIES } from '../lib'
 import { useDemo } from '../store'
 import ListingCard from '../ListingCard'
 import { Avatar, Badge } from '../ui'
@@ -81,8 +81,8 @@ export default function HomePage() {
                   onChange={(e) => setLocation(e.target.value)}
                   className="mt-0.5 w-full appearance-none bg-transparent text-[12.5px] outline-none"
                 >
-                  <option value="">Anywhere</option>
-                  {['Ariana', 'Tunis', 'La Marsa', 'Ben Arous', 'Manouba', 'Sidi Bou Said', 'Gammarth'].map(
+                  <option value="">All Tunisia</option>
+                  {TUNISIA_CITIES.map(
                     (city) => (
                       <option key={city} value={city}>
                         {city}
@@ -154,7 +154,7 @@ export default function HomePage() {
 
           <div className="mt-6 flex flex-wrap items-center gap-8">
             <div className="flex items-center gap-2.5">
-              <div className="flex -space-x-2">
+              {/* <div className="flex -space-x-2">
                 {['amira', 'sarah', 'nour'].map((id) => (
                   <Avatar key={id} src={`/photos/avatar-${id}.jpg`} size={26} className="ring-2 ring-cream" />
                 ))}
@@ -163,14 +163,14 @@ export default function HomePage() {
                 <span className="font-semibold text-ink">1 248 people</span>
                 <br />
                 renting with Homey
-              </p>
+              </p> */}
             </div>
             <div>
-              <p className="text-[10.5px] leading-tight text-muted">
+              {/* <p className="text-[10.5px] leading-tight text-muted">
                 <span className="font-semibold text-ink">842 verified homes</span>
                 <br />
                 across 9 cities
-              </p>
+              </p> */}
             </div>
           </div>
         </div>
@@ -385,7 +385,7 @@ export default function HomePage() {
                 ))}
               </div>
               <p className="mt-4 text-[10px] text-muted-soft">
-                Scores shown are illustrative demo values, not a promise of suitability.
+                Scores are computed from live listings and your saved preferences.
               </p>
             </div>
           </div>
@@ -446,7 +446,7 @@ export default function HomePage() {
             </Link>
           </div>
           <p className="mt-5 text-[10px] text-muted-soft">
-            Demo environment · listings and accounts are stored in this browser
+            Live data · listings and accounts are stored in the Homey database
           </p>
           <div className="mt-2 text-[10px] text-muted-soft">
             From {money(380)} per month · 9 cities across Tunisia

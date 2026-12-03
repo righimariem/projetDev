@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -45,7 +46,13 @@ class LoginView(TokenObtainPairView):
     throttle_scope = 'auth'
 
     def post(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
+        data = request.data.copy()
+        # L'interface se connecte par email ; SimpleJWT attend un username.
+        if not data.get('username') and data.get('email'):
+            email = str(data['email']).strip()
+            user = get_user_model().objects.filter(email__iexact=email).first()
+            data['username'] = user.username if user else email
+        serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
         return Response(
             {**serializer.validated_data, 'user': UserSerializer(serializer.user).data}

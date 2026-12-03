@@ -22,6 +22,7 @@ class Logement(models.Model):
         APPARTEMENT = 'appartement', 'Appartement'
         MAISON = 'maison', 'Maison'
         CHAMBRE = 'chambre', 'Chambre'
+        STUDIO = 'studio', 'Studio'
 
     class Etat(models.TextChoices):
         NEUF = 'neuf', 'Neuf'
@@ -51,6 +52,13 @@ class Logement(models.Model):
     sdb = models.PositiveSmallIntegerField(default=1)
     prix = models.PositiveIntegerField()  # DT/mois
     meuble = models.BooleanField(default=False)
+    near_metro = models.BooleanField(default=False)
+    quiet = models.BooleanField(default=True)
+    deposit = models.PositiveIntegerField(null=True, blank=True)
+    reference = models.CharField(max_length=20, blank=True)
+    vues = models.PositiveIntegerField(default=0)
+    note = models.FloatField(default=0)
+    nb_avis = models.PositiveSmallIntegerField(default=0)
     etat = models.CharField(max_length=20, choices=Etat.choices, default=Etat.BON)
     disponible_de = models.DateField(null=True, blank=True)
     disponible_jusqua = models.DateField(null=True, blank=True)

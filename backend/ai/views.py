@@ -35,7 +35,7 @@ THROTTLE_AI = [ScopedRateThrottle]
 class EstimatePriceView(APIView):
     """POST /estimate-price/ — F6 : estime le prix d'un logement (propriétaire ou client)."""
 
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
     throttle_classes = THROTTLE_AI
     throttle_scope = 'ai'  # modèle ML coûteux (Sprint 6 — perf)
 
@@ -202,7 +202,26 @@ class AnomalieTraiterView(APIView):
 
     def post(self, request, pk):
         flag = get_object_or_404(AnomalyFlag, pk=pk)
-        flag.statut = AnomalyFlag.Statut.VALIDE
-        flag.traite_par = request.user
+        statut = request.data.get('statut', AnomalyFlag.Statut.VALIDE)
+        if statut not in (AnomalyFlag.Statut.VALIDE, AnomalyFlag.Statut.EN_REVUE,
+                           AnomalyFlag.Statut.A_VERIFIER):
+            return Response({'detail': 'Statut invalide.'}, status=status.HTTP_400_BAD_REQUEST)
+        flag.statut = statut
+        flag.traite_par = request.user if statut == AnomalyFlag.Statut.VALIDE else None
         flag.save(update_fields=['statut', 'traite_par'])
         return Response(AnomalyFlagSerializer(flag).data)
+
+
+class IncoherenceTraiterView(APIView):
+    """POST /admin/annonces/{id}/incoherences/traiter/ — clôture une incohérence."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request, logement_id):
+        analyse = AnnonceAnalyse.objects.filter(logement_id=logement_id).first()
+        if not analyse:
+            return Response({'detail': 'Analyse introuvable.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        analyse.incoherences = []
+        analyse.save(update_fields=['incoherences'])
+        return Response({'logement': logement_id, 'incoherences': []})

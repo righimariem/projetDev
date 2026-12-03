@@ -69,7 +69,7 @@ export default function OwnerNotifications() {
       </div>
 
       <p className="mt-3 text-[9.5px] text-muted-soft">
-        Demo only. Notifications are stored in this browser and reset when you clear demo data.
+        Notifications are stored in the Homey database and stay available across devices.
       </p>
     </div>
   )

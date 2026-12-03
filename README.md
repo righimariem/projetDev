@@ -13,11 +13,21 @@ d'anomalies de prix (F7), messagerie, colocation.
 
 Le frontend reprend l'expérience de la vidéo `homeyvid2.mp4` sous `frontend/src/homey/` :
 accueil, exploration, fiche logement, recherche en langage naturel, colocation, messagerie,
-espace propriétaire et administration. L'interface est en anglais et fonctionne sans backend :
-les données de démo sont conservées dans le `localStorage` du navigateur (clé `homey-demo-v1`).
-Le backend Django reste inchangé.
+espace propriétaire et administration. L'interface est en anglais et **connectée au backend
+Django** : authentification JWT, annonces, photos, favoris, préférences, messages, demandes de
+visite, matching, notifications et modération sont enregistrés en base (SQLite en développement,
+PostgreSQL en production).
 
-Comptes de démonstration (mot de passe `homey2026`, ou bouton « Fill demo credentials ») :
+Pour charger le jeu de données de démonstration (12 comptes, 14 annonces avec photos,
+conversations, demandes de visite, alertes IA, profils de colocation) :
+
+```bash
+cd backend
+.venv/Scripts/python manage.py migrate       # Windows
+python manage.py seed_demo                   # idempotent, mot de passe : homey2026
+```
+
+Comptes de démonstration (mot de passe `homey2026`, bouton « Fill this account ») :
 
 | Rôle | Email |
 |---|---|
@@ -25,9 +35,13 @@ Comptes de démonstration (mot de passe `homey2026`, ou bouton « Fill demo cred
 | Propriétaire | `youssef.benali@example.com` |
 | Administrateur | `sofia.naceur@example.com` |
 
-La photo de la page d'accueil est illustrée par des images locales (`frontend/public/photos/`,
-source Unsplash). Les pages françaises d'origine (`frontend/src/pages/`) restent dans le dépôt
-et leurs tests continuent de passer, mais ne sont plus routées par `App.tsx`.
+Les images de démonstration sont locales (`frontend/public/photos/`, source Unsplash) et les
+photos uploadées sont enregistrées dans `backend/media/`. Les pages françaises d'origine
+(`frontend/src/pages/`) restent dans le dépôt et leurs tests continuent de passer, mais ne sont
+plus routées par `App.tsx`.
+
+Le frontend Vite proxifie `/api` et `/media` vers `http://localhost:8000` : lancez le backend et
+le frontend ensemble, puis ouvrez `http://localhost:5173`.
 
 ---
 

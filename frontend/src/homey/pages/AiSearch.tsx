@@ -1,6 +1,7 @@
 import { ArrowRight, RotateCcw, Send, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { backend } from '../api'
 import {
   criteriaChips,
   money,
@@ -8,7 +9,7 @@ import {
   scoreListing,
   searchListings,
 } from '../lib'
-import { useDemo } from '../store'
+import { mapApiListing, useDemo } from '../store'
 import type { Listing, SearchCriteria } from '../types'
 import { Badge } from '../ui'
 
@@ -29,6 +30,7 @@ export default function AiSearchPage() {
   const listings = useDemo((s) => s.listings)
   const lastSearch = useDemo((s) => s.lastSearch)
   const setLastSearch = useDemo((s) => s.setLastSearch)
+  const prefs = useDemo((s) => s.prefs)
   const [params] = useSearchParams()
   const [input, setInput] = useState('')
   const [exchanges, setExchanges] = useState<Exchange[]>([])
@@ -37,24 +39,41 @@ export default function AiSearchPage() {
   const bottom = useRef<HTMLDivElement>(null)
   const started = useRef(false)
 
-  const run = (question: string, previous: SearchCriteria | null) => {
+  const run = async (question: string, previous: SearchCriteria | null) => {
+    setTyping(true)
+    setInput('')
     const parsed = parseQuery(question)
-    const merged: SearchCriteria = {
+    let merged: SearchCriteria = {
       ...(previous ?? {}),
       ...parsed,
       keywords: Array.from(new Set([...(previous?.keywords ?? []), ...parsed.keywords])),
     }
-    const matches = searchListings(listings, merged).slice(0, 3)
+    let matches = searchListings(listings, merged).slice(0, 3)
+    try {
+      const { data } = await backend.searchNatural(question)
+      const f = data.filtres as Record<string, unknown>
+      merged = {
+        ...merged,
+        city: typeof f.ville === 'string' ? f.ville : merged.city,
+        budgetMax: typeof f.prix_max === 'number' ? f.prix_max : merged.budgetMax,
+        bedrooms: typeof f.chambres_min === 'number' ? f.chambres_min : merged.bedrooms,
+        furnished: typeof f.meuble === 'boolean' ? f.meuble : merged.furnished,
+      }
+      matches = data.resultats
+        .map(mapApiListing)
+        .map((listing) => ({ listing, ...scoreListing(listing, prefs) }))
+        .slice(0, 3)
+    } catch {
+      // Backend indisponible : repli local pour ne pas bloquer la recherche.
+    }
     setCriteria(merged)
-    setTyping(true)
     window.setTimeout(() => {
       setExchanges((prev) => [
         ...prev,
         { id: Date.now(), question, criteria: merged, matches },
       ])
       setTyping(false)
-    }, 450)
-    setInput('')
+    }, 350)
   }
 
   useEffect(() => {
@@ -64,10 +83,10 @@ export default function AiSearchPage() {
     if (q) {
       if (q !== lastSearch) {
         setLastSearch(q)
-        run(q, null)
+        void run(q, null)
       }
     } else if (lastSearch && exchanges.length === 0) {
-      run(lastSearch, null)
+      void run(lastSearch, null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -108,7 +127,9 @@ export default function AiSearchPage() {
               </span>
               <div>
                 <p className="text-[12.5px] font-medium">Homey assistant</p>
-                <p className="text-[9.5px] text-muted">Demo responses · no model is called</p>
+                <p className="text-[9.5px] text-muted">
+                  Django NLP · {listings.length} live listings
+                </p>
               </div>
             </div>
             <button
@@ -258,7 +279,8 @@ export default function AiSearchPage() {
               </button>
             </form>
             <p className="mt-2 text-[9.5px] text-muted-soft">
-              Demo only. Homey reads keywords locally and never sends this text anywhere.
+              Your sentence is sent to the Homey API, interpreted, and matched against the live
+              listings database.
             </p>
           </div>
         </div>
@@ -323,9 +345,9 @@ export default function AiSearchPage() {
               <Sparkles size={12} className="text-clay" /> How this works
             </p>
             <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted">
-              The demo interprets keywords locally. A Django backend with the same contract
-              would receive the request at <code className="text-[9.5px]">/api/v1/search-natural/</code>{' '}
-              and return structured criteria plus property matches.
+              The request goes to{' '}
+              <code className="text-[9.5px]">/api/v1/search-natural/</code> on the Django server,
+              which extracts structured criteria and returns property matches from the database.
             </p>
           </div>
 

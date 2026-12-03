@@ -85,6 +85,7 @@ class AnomalyFlag(models.Model):
 
     class Statut(models.TextChoices):
         A_VERIFIER = 'a_verifier', 'À vérifier'
+        EN_REVUE = 'en_revue', 'En revue'
         VALIDE = 'valide', 'Vérifié'
 
     logement = models.ForeignKey(

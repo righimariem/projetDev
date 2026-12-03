@@ -1,5 +1,5 @@
 import { Bell, Check, Clock, MessageSquare, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { dateLabel, money } from '../../lib'
 import { useCurrentUser, useDemo } from '../../store'
 import type { RequestStatus } from '../../types'
@@ -12,19 +12,24 @@ export default function OwnerRequests() {
   const users = useDemo((s) => s.users)
   const respond = useDemo((s) => s.respondRequest)
   const startConversation = useDemo((s) => s.startConversation)
+  const navigate = useNavigate()
 
   const mine = listings.filter((l) => l.ownerId === user?.id)
   const mineRequests = requests.filter((r) => mine.some((l) => l.id === r.listingId))
   const pending = mineRequests.filter((r) => r.status === 'pending').length
 
-  const answer = (id: string, status: RequestStatus, tenantId: string) => {
-    respond(id, status)
+  const answer = async (id: string, status: RequestStatus, tenantId: string) => {
     const tenant = users.find((u) => u.id === tenantId)
-    showToast(
-      status === 'accepted'
-        ? `Request accepted. ${tenant?.name.split(' ')[0]} can now be messaged.`
-        : 'Request declined. The tenant is notified.',
-    )
+    try {
+      await respond(id, status)
+      showToast(
+        status === 'accepted'
+          ? `Request accepted. ${tenant?.name.split(' ')[0]} can now be messaged.`
+          : 'Request declined. The tenant is notified.',
+      )
+    } catch {
+      showToast('The request could not be updated. Please try again.')
+    }
   }
 
   return (
@@ -34,7 +39,8 @@ export default function OwnerRequests() {
           <p className="eyebrow">Owner workspace</p>
           <h1 className="display mt-2 text-[38px] leading-none">Requests</h1>
           <p className="mt-2 text-[12px] text-muted">
-            Read each request, check the details and decide. Every action is recorded in the demo.
+            Read each request, check the details and decide. Every action is saved and the tenant
+            is notified.
           </p>
         </div>
         <div className="flex gap-2">
@@ -111,9 +117,10 @@ export default function OwnerRequests() {
                     </p>
                     {r.status === 'accepted' && (
                       <button
-                        onClick={() => {
-                          if (tenant) startConversation(tenant.id, r.listingId)
-                          showToast('Conversation ready in Messages.')
+                        onClick={async () => {
+                          if (!tenant) return
+                          const conversationId = await startConversation(tenant.id, r.listingId)
+                          navigate(`/owner/messages/${conversationId}`)
                         }}
                         className="btn btn-outline btn-sm"
                       >

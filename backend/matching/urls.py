@@ -7,6 +7,7 @@ from .views import (
     InviterMembreView,
     MesGroupesView,
     PrefColocView,
+    ProfilsColocView,
     PropositionsColocView,
     QuitterGroupeView,
     RecosGroupeView,
@@ -19,6 +20,7 @@ urlpatterns = [
     # F3 — préférences de colocation
     path('colocation/prefs/', PrefColocView.as_view(), name='coloc-prefs'),
     # F4 — matching colocataire
+    path('colocation/profils/', ProfilsColocView.as_view(), name='coloc-profils'),
     path('colocation/suggestions/', SuggestionsColocView.as_view(), name='coloc-suggestions'),
     path('colocation/propositions/', PropositionsColocView.as_view(), name='coloc-propositions'),
     path('colocation/propositions/<int:pk>/repondre/', RepondrePropositionView.as_view(),

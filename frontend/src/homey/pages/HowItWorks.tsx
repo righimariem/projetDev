@@ -19,7 +19,7 @@ import { Avatar, Badge } from '../ui'
 const faqs = [
   {
     q: 'Does Homey charge tenants to look?',
-    a: 'No. Browsing, saving homes and messaging owners is free for tenants in this demo. A future production version would state any owner-side fee clearly before a listing is published.',
+    a: 'No. Browsing, saving homes and messaging owners is free for tenants. Any owner-side fee would always be stated clearly before a listing is published.',
   },
   {
     q: 'What does the compatibility score actually mean?',

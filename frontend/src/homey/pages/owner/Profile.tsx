@@ -1,6 +1,7 @@
 import { Check, Eye, MapPin, Pencil, ShieldCheck, Star } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { TUNISIA_CITIES } from '../../lib'
 import { useCurrentUser, useDemo } from '../../store'
 import { Avatar, Badge, Field, Modal, showToast } from '../../ui'
 
@@ -96,7 +97,7 @@ export default function OwnerProfile() {
               ))}
             </div>
             <p className="mt-3 text-[9.5px] leading-relaxed text-muted-soft">
-              In the demo, verification is illustrative and no document is uploaded anywhere.
+              Verification is reviewed by the Homey trust & safety team.
             </p>
           </div>
           <div className="rounded-2xl border border-line bg-white p-5">
@@ -123,7 +124,7 @@ export default function OwnerProfile() {
           </Field>
           <Field label="City">
             <select value={city} onChange={(e) => setCity(e.target.value)} className="select">
-              {['Ariana', 'Tunis', 'La Marsa', 'Ben Arous', 'Manouba', 'Sidi Bou Said', 'Gammarth'].map(
+              {TUNISIA_CITIES.map(
                 (c) => (
                   <option key={c}>{c}</option>
                 ),

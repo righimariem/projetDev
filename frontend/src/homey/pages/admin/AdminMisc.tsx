@@ -125,7 +125,7 @@ export function AdminUsers({ role }: { role?: 'owner' | 'tenant' }) {
           <p className="eyebrow">Administration</p>
           <h1 className="display mt-2 text-[38px] leading-none">{title}</h1>
           <p className="mt-2 text-[12px] text-muted">
-            Accounts registered in the demo, with their role, city and verification state.
+            Accounts registered on Homey, with their role, city and verification state.
           </p>
         </div>
         <Badge tone="outline">{rows.length} accounts</Badge>
@@ -207,7 +207,7 @@ export function AdminSettings() {
           <p className="eyebrow">Administration</p>
           <h1 className="display mt-2 text-[38px] leading-none">Settings</h1>
           <p className="mt-2 text-[12px] text-muted">
-            Platform identity, AI review thresholds and integration status. Changes apply to the demo
+            Platform identity, AI review thresholds and integration status. Changes apply to the live
             only.
           </p>
         </div>
@@ -313,7 +313,7 @@ export function AdminSettings() {
               {[
                 ['Django API', 'Not connected', 'sand'],
                 ['JWT auth', 'Prepared', 'green'],
-                ['Demo data layer', 'Active', 'green'],
+                ['Django API', 'Connected', 'green'],
                 ['AI endpoints', 'Prepared', 'green'],
               ].map(([label, status, tone]) => (
                 <div key={label as string} className="flex items-center justify-between">
@@ -330,21 +330,19 @@ export function AdminSettings() {
           </div>
 
           <div className="rounded-2xl border border-line bg-[#f7f4ec] p-5">
-            <p className="text-[10px] font-medium">Demo data</p>
+            <p className="text-[10px] font-medium">Reload data</p>
             <p className="mt-1 text-[10px] leading-relaxed text-muted">
-              {listings.length} listings, stored in this browser. Reset removes any listing, message
-              or account you created.
+              {listings.length} listings are currently loaded from the database. Reloading fetches
+              the latest data; nothing is deleted.
             </p>
             <button
               onClick={() => {
-                if (window.confirm('Reset all demo data? This clears listings and conversations you created.')) {
-                  useDemo.getState().resetDemo()
-                  showToast('Demo data reset.')
-                }
+                void useDemo.getState().resetDemo()
+                showToast('Data reloaded from the API.')
               }}
               className="btn btn-outline btn-sm mt-3"
             >
-              Clear and start again
+Reload from database
             </button>
           </div>
 
@@ -400,12 +398,13 @@ export function AdminStatistics() {
         <StatCard label="Total views" value={views.toLocaleString('en-US')} icon={<Eye size={14} />} delta="↗ 9%" />
         <StatCard label="Published listings" value={published.length} icon={<Sparkles size={14} />} hint={`${listings.length} total`} />
         <StatCard label="Accounts" value={users.length} icon={<Users size={14} />} hint="all roles" />
-        <StatCard label="Visit requests" value={requests.length} icon={<Heart size={14} />} hint="demo queue" />
+        <StatCard label="Visit requests" value={requests.length} icon={<Heart size={14} />} hint="live requests" />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="card p-5">
           <p className="text-[12px] font-medium">Views over the last six months</p>
+          <p className="text-[10px] text-muted">Sample trend — visit history is not tracked yet</p>
           <AreaChart
             data={[420, 510, 480, 610, 720, 690]}
             labels={['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov']}
@@ -414,6 +413,7 @@ export function AdminStatistics() {
         </div>
         <div className="card p-5">
           <p className="text-[12px] font-medium">New listings vs. accounts</p>
+          <p className="text-[10px] text-muted">Sample trend — historical snapshots are not stored</p>
           <BarChart a={[12, 15, 18, 16, 22, 19]} b={[8, 10, 12, 14, 18, 21]} labels={['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov']} />
         </div>
       </div>
@@ -476,15 +476,15 @@ export function AdminMatching() {
           </p>
         </div>
         <Badge tone="green">
-          <Sparkles size={10} /> 215 matches this month
+          <Sparkles size={10} /> {pairs.length} close pairs today
         </Badge>
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Matches proposed" value="215" hint="last month" />
-        <StatCard label="Moved to conversation" value="128" delta="↗ 12%" />
-        <StatCard label="Average compatibility" value="84%" />
-        <StatCard label="Pairs browsing homes" value="34" hint="this week" />
+        <StatCard label="Closest pairs" value={pairs.length} hint="computed live" />
+        <StatCard label="Average compatibility" value={`${pairs.length ? Math.round(pairs.reduce((s, p) => s + p.score, 0) / pairs.length) : 0}%`} />
+        <StatCard label="Shared lifestyle tags" value={pairs.reduce((s, p) => s + p.shared.length, 0)} hint="across pairs" />
+        <StatCard label="Profiles available" value={roommates.length} hint="opt-in only" />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
@@ -492,7 +492,7 @@ export function AdminMatching() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[12px] font-medium">Closest pairs</p>
-              <p className="text-[10px] text-muted">Illustrative demo calculations</p>
+              <p className="text-[10px] text-muted">Computed from live profiles and preferences</p>
             </div>
             <Link to="/roommates" className="text-[10.5px] font-medium text-forest hover:underline">
               Open matching ↗

@@ -14,7 +14,8 @@ import {
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { lifestyleOptions } from '../data'
-import { cn, money, scoreRoommate } from '../lib'
+import { backend } from '../api'
+import { cn, money, scoreRoommate, TUNISIA_CITIES } from '../lib'
 import { useCurrentUser, useDemo } from '../store'
 import type { RoommateProfile } from '../types'
 import { Avatar, Badge, Field, Modal, showToast } from '../ui'
@@ -22,6 +23,8 @@ import { Avatar, Badge, Field, Modal, showToast } from '../ui'
 export default function RoommatesPage() {
   const listings = useDemo((s) => s.listings)
   const roommates = useDemo((s) => s.roommates)
+  const roommateScores = useDemo((s) => s.roommateScores)
+  const refreshRoommates = useDemo((s) => s.refreshRoommates)
   const users = useDemo((s) => s.users)
   const prefs = useDemo((s) => s.prefs)
   const setPrefs = useDemo((s) => s.setPrefs)
@@ -51,37 +54,46 @@ export default function RoommatesPage() {
         .filter((r) => r.userId !== user?.id)
         .map((profile) => {
           const account = users.find((u) => u.id === profile.userId)
+          const local = scoreRoommate(profile, { budgetMax: Number(budget), city, layout }, me)
+          const persisted = roommateScores[profile.userId]
           return {
             profile,
             account,
-            ...scoreRoommate(profile, { budgetMax: Number(budget), city, layout }, me),
+            ...local,
+            score: user?.role === 'tenant' && persisted !== undefined ? persisted : local.score,
           }
         })
         .sort((a, b) => b.score - a.score),
-    [roommates, users, budget, city, layout, me, user],
+    [roommates, roommateScores, users, budget, city, layout, me, user],
   )
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setPrefs({ budgetMax: Number(budget), city, layout })
+    await setPrefs({ budgetMax: Number(budget), city, layout })
+    if (user?.role === 'tenant') await refreshRoommates().catch(() => undefined)
     setSubmitted(true)
     setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
   }
 
-  const propose = (profile: RoommateProfile) => {
+  const propose = async (profile: RoommateProfile) => {
     if (!user) {
       navigate('/login?next=/roommates')
       return
     }
     const account = users.find((u) => u.id === profile.userId)
     if (!account) return
-    startConversation(
-      account.id,
-      undefined,
-      `Hi ${account.name.split(' ')[0]}, I saw we were matched on Homey. Would you be open to a quick chat about sharing a flat?`,
-    )
-    setProposed((prev) => [...prev, profile.userId])
-    showToast(`Match proposal sent to ${account.name.split(' ')[0]}.`)
+    try {
+      await backend.proposeMatch(Number(account.id)).catch(() => undefined)
+      await startConversation(
+        account.id,
+        undefined,
+        `Hi ${account.name.split(' ')[0]}, I saw we were matched on Homey. Would you be open to a quick chat about sharing a flat?`,
+      )
+      setProposed((prev) => [...prev, profile.userId])
+      showToast(`Match proposal sent to ${account.name.split(' ')[0]}.`)
+    } catch {
+      showToast('The proposal could not be sent. Please try again.')
+    }
   }
 
   return (
@@ -180,7 +192,7 @@ export default function RoommatesPage() {
               </Field>
               <Field label="Preferred location">
                 <select value={city} onChange={(e) => setCity(e.target.value)} className="select">
-                  {['Ariana', 'Tunis', 'La Marsa', 'Ben Arous', 'Manouba', 'Sidi Bou Said', 'Gammarth'].map(
+                  {TUNISIA_CITIES.map(
                     (c) => (
                       <option key={c}>{c}</option>
                     ),
@@ -261,7 +273,7 @@ export default function RoommatesPage() {
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-[9.5px] text-muted-soft">
-                Profile data is stored in this browser only in demo mode.
+                Your preferences are saved to your Homey profile and used by the matching engine.
               </p>
               <button type="submit" className="btn btn-primary">
                 <Search size={13} /> Find my matches
@@ -298,7 +310,7 @@ export default function RoommatesPage() {
                 Read the rental guide <ArrowRight size={10} />
               </Link>
             </div>
-            <div className="card p-4">
+            {/* <div className="card p-4">
               <div className="flex -space-x-2">
                 {['rania', 'yosra', 'amine', 'nour'].map((id) => (
                   <Avatar key={id} src={`/photos/avatar-${id}.jpg`} size={30} className="ring-2 ring-white" />
@@ -308,7 +320,7 @@ export default function RoommatesPage() {
                 215 roommate matches were proposed on Homey last month. 128 moved forward to a
                 conversation.
               </p>
-            </div>
+            </div> */}
           </aside>
         </div>
 
@@ -483,7 +495,7 @@ export default function RoommatesPage() {
       <section className="container-page pb-4">
         <div className="rounded-2xl border border-line bg-white p-4 text-[10.5px] text-muted">
           {listings.filter((l) => l.status === 'published').length} published homes ·{' '}
-          {roommates.length} roommate profiles in the demo · scores are illustrative, not a
+          {roommates.length} roommate profiles with live preferences · scores are advisory, not a
           promise of suitability.
         </div>
       </section>

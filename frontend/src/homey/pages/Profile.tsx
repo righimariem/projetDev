@@ -2,7 +2,7 @@ import { ArrowRight, MapPin, Pencil, Search, Sparkles, Star, Users } from 'lucid
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { tenantSearchHistory } from '../data'
-import { cn, money } from '../lib'
+import { cn, money, TUNISIA_CITIES } from '../lib'
 import { useCurrentUser, useDemo } from '../store'
 import ListingCard from '../ListingCard'
 import { Avatar, Badge, EmptyState, Field, Modal, showToast, Switch } from '../ui'
@@ -121,9 +121,14 @@ export default function ProfilePage() {
                 </div>
               ))}
             </div>
-            <Link to="/roommates" className="btn btn-outline btn-sm mt-4">
-              Refine with roommate matching <ArrowRight size={11} />
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button onClick={() => setTab('preferences')} className="btn btn-primary btn-sm">
+                Edit preferences <ArrowRight size={11} />
+              </button>
+              <Link to="/roommates" className="btn btn-outline btn-sm">
+                Refine with roommate matching
+              </Link>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-line bg-[#f7f4ec] p-5">
@@ -162,7 +167,7 @@ export default function ProfilePage() {
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <Field label="City">
               <select value={prefs.city} onChange={(e) => setPrefs({ city: e.target.value })} className="select">
-                {['Ariana', 'Tunis', 'La Marsa', 'Ben Arous', 'Manouba', 'Sidi Bou Said', 'Gammarth'].map(
+                {TUNISIA_CITIES.map(
                   (c) => (
                     <option key={c}>{c}</option>
                   ),
@@ -205,7 +210,7 @@ export default function ProfilePage() {
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[10px] text-muted-soft">
-              These preferences are stored locally and used by the demo scoring engine.
+              These preferences are saved to your account and used by the live scoring engine.
             </p>
             <button
               onClick={() => showToast('Preferences saved. Your matches are updated.')}
@@ -295,7 +300,7 @@ export default function ProfilePage() {
           </Field>
           <Field label="City">
             <select value={city} onChange={(e) => setCity(e.target.value)} className="select">
-              {['Ariana', 'Tunis', 'La Marsa', 'Ben Arous', 'Manouba', 'Sidi Bou Said', 'Gammarth'].map(
+              {TUNISIA_CITIES.map(
                 (c) => (
                   <option key={c}>{c}</option>
                 ),
@@ -320,7 +325,7 @@ export default function ProfilePage() {
               Save changes
             </button>
           </div>
-          <p className="text-[9.5px] text-muted-soft">Demo only — changes stay in this browser.</p>
+          <p className="text-[9.5px] text-muted-soft">Changes are saved to your Homey account.</p>
         </div>
       </Modal>
     </div>

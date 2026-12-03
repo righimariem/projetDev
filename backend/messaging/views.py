@@ -40,6 +40,7 @@ class ConversationsView(APIView):
     def post(self, request):
         groupe_id = request.data.get('groupe_id')
         destinataire_id = request.data.get('destinataire_id')
+        logement_id = request.data.get('logement_id')
 
         if groupe_id:
             # Conversation de groupe : réservée aux membres actifs (US9.3)
@@ -71,8 +72,12 @@ class ConversationsView(APIView):
                 .filter(participants=cible)
                 .first())
         if conv is None:
-            conv = Conversation.objects.create(type=Conversation.Type.DIRECT)
+            conv = Conversation.objects.create(type=Conversation.Type.DIRECT,
+                                               logement_id=logement_id or None)
             conv.participants.set([request.user, cible])
+        elif logement_id and conv.logement_id is None:
+            conv.logement_id = logement_id
+            conv.save(update_fields=['logement'])
         return Response(ConversationSerializer(conv, context={'request': request}).data,
                         status=201)
 

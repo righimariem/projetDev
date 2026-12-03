@@ -13,7 +13,8 @@ class ProfilLocataireSerializer(serializers.ModelSerializer):
             'budget_min', 'budget_max', 'ville', 'quartier', 'chambres_souhaitees',
             'surface_min', 'disponibilite', 'equipements_desires', 'mode_recherche',
             'veut_colocation', 'fumeur', 'animaux', 'niveau_proprete', 'niveau_bruit',
-            'horaires', 'visiteurs', 'habitudes',
+            'horaires', 'visiteurs', 'habitudes', 'meuble', 'pres_metro', 'calme',
+            'age', 'profession', 'bio', 'lifestyle',
         ]
 
 
@@ -31,10 +32,10 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
-            'role', 'telephone', 'is_suspended',
+            'role', 'telephone', 'is_suspended', 'ville', 'bio', 'avatar', 'date_joined',
             'profil_locataire', 'profil_proprietaire',
         ]
-        read_only_fields = ['id', 'role', 'is_suspended']
+        read_only_fields = ['id', 'role', 'is_suspended', 'date_joined']
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -42,10 +43,13 @@ class RegisterSerializer(serializers.ModelSerializer):
     role = serializers.ChoiceField(
         choices=[User.Role.LOCATAIRE, User.Role.PROPRIETAIRE], default=User.Role.LOCATAIRE
     )
+    # Préférences choisies par le locataire à l'inscription (aucune valeur inventée).
+    preferences = ProfilLocataireSerializer(write_only=True, required=False)
 
     class Meta:
         model = User
-        fields = ['username', 'email', 'password', 'first_name', 'last_name', 'role', 'telephone']
+        fields = ['username', 'email', 'password', 'first_name', 'last_name', 'role',
+                  'telephone', 'ville', 'bio', 'preferences']
 
     def validate_role(self, value):
         if value == User.Role.ADMIN:
@@ -55,11 +59,21 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         role = validated_data.pop('role', User.Role.LOCATAIRE)
         password = validated_data.pop('password')
+        preferences = validated_data.pop('preferences', None)
         user = User(**validated_data, role=role)
         user.set_password(password)
         user.save()
         if role == User.Role.LOCATAIRE:
-            ProfilLocataire.objects.create(user=user)
+            # Rien n'est coché par défaut : on part de préférences vides et on
+            # applique uniquement ce que le locataire a choisi à l'inscription.
+            choix = {
+                'ville': user.ville,
+                'meuble': False,
+                'pres_metro': False,
+                'calme': False,
+            }
+            choix.update(preferences or {})
+            ProfilLocataire.objects.create(user=user, **choix)
         else:
             ProfilProprietaire.objects.create(user=user)
         return user

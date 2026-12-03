@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Count, F, Q
 from rest_framework import decorators, permissions, status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -27,8 +27,11 @@ class LogementViewSet(viewsets.ModelViewSet):
     ordering = ['-created_at']
 
     def get_queryset(self):
-        queryset = Logement.objects.select_related('proprietaire').prefetch_related(
-            'equipements', 'photos'
+        queryset = Logement.objects.select_related(
+            'proprietaire', 'proprietaire__profil_proprietaire', 'analyse'
+        ).prefetch_related('equipements', 'photos').annotate(
+            saves_count=Count('favorises_par', distinct=True),
+            interested_count=Count('conversations', distinct=True),
         )
         user = self.request.user
         # ?mes=1 : mes propres annonces, quel que soit le statut (US2.5)
@@ -50,7 +53,31 @@ class LogementViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if not self.request.user.is_proprietaire:
             raise PermissionDenied('Seul un propriétaire peut publier une annonce.')
-        serializer.save(proprietaire=self.request.user, statut=Logement.Statut.ACTIF)
+        brouillon = self.request.data.get('statut') == Logement.Statut.BROUILLON
+        logement = serializer.save(
+            proprietaire=self.request.user,
+            statut=Logement.Statut.BROUILLON if brouillon else Logement.Statut.EN_ATTENTE,
+        )
+        if not brouillon:
+            # Même analyse automatique que `submit` : l'admin reçoit le dossier complet.
+            from ai.views import _lancer_analyse
+            _lancer_analyse(logement)
+            from messaging.models import Notification
+            for admin in self.request.user.__class__.objects.filter(role='admin'):
+                Notification.objects.create(
+                    user=admin, type=Notification.Type.ANNONCE,
+                    titre='Nouvelle annonce à vérifier',
+                    corps=f'{logement.titre} — {logement.ville}',
+                    lien='/admin/pending',
+                )
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        # Compteur de vues réel (une écriture ciblée, pas de save complet).
+        Logement.objects.filter(pk=instance.pk).update(vues=F('vues') + 1)
+        instance.vues += 1
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
 
     @decorators.action(detail=True, methods=['post'])
     def submit(self, request, pk=None):

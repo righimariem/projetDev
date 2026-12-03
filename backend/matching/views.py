@@ -111,6 +111,30 @@ class SuggestionsColocView(APIView):
         return Response({'count': len(data), 'suggestions': data})
 
 
+class ProfilsColocView(APIView):
+    """GET /colocation/profils/ — profils publics de colocation (sans score)."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        qs = (User.objects
+              .filter(role=User.Role.LOCATAIRE, is_suspended=False)
+              .select_related('profil_locataire')
+              .order_by('-date_joined'))
+        if request.user.is_authenticated:
+            qs = qs.exclude(pk=request.user.pk)
+        data = []
+        for user in qs:
+            profil = getattr(user, 'profil_locataire', None)
+            if profil is None:
+                continue
+            data.append({
+                'profil': ResumeLocataireSerializer(user).data,
+                'coloc': ColocProfilSerializer(profil).data,
+            })
+        return Response({'count': len(data), 'profils': data})
+
+
 class PropositionsColocView(APIView):
     """GET : mes propositions (envoyées + reçues). POST : envoie une proposition (US7.5)."""
 

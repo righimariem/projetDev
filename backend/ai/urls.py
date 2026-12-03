@@ -6,6 +6,7 @@ from .views import (
     AnomalieTraiterView,
     EstimatePriceView,
     IncoherencesListView,
+    IncoherenceTraiterView,
     PriceCheckView,
     QualiteAnnonceView,
 )
@@ -22,6 +23,8 @@ urlpatterns = [
     path('logements/<int:logement_id>/analyze/', AnalyserAnnonceView.as_view(), name='annonce-analyze'),
     path('logements/<int:logement_id>/qualite/', QualiteAnnonceView.as_view(), name='annonce-qualite'),
     path('admin/annonces/incoherences/', IncoherencesListView.as_view(), name='admin-incoherences'),
+    path('admin/annonces/<int:logement_id>/incoherences/traiter/',
+         IncoherenceTraiterView.as_view(), name='admin-incoherence-traiter'),
     # US5.1 — description assistée
     path('describe-listing/', DescriptionAssisteeView.as_view(), name='describe-listing'),
     path('admin/anomalies/', AnomalieListView.as_view(), name='admin-anomalies'),

@@ -12,7 +12,7 @@ import { useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { amenityOptions } from '../../data'
-import { cn, money } from '../../lib'
+import { cn, money, TUNISIA_CITIES } from '../../lib'
 import { useDemo } from '../../store'
 import type { Listing, ListingType } from '../../types'
 import { Badge, Field, showToast, Switch } from '../../ui'
@@ -100,7 +100,7 @@ export default function AddProperty() {
   const next = () => {
     if (step === 0 && !validateStep1()) return
     if (step === 1 && photos.length === 0) {
-      showToast('Add at least one photo or pick a demo photo.')
+      showToast('Add at least one photo or pick a sample photo.')
       return
     }
     setStep((s) => Math.min(3, s + 1))
@@ -120,7 +120,7 @@ export default function AddProperty() {
     const text = `A ${furnished ? 'furnished ' : ''}${type.toLowerCase()} of ${surface} m² in ${neighbourhood}, ${city}, offered at ${rent} DT per month. There ${Number(bedrooms) > 1 ? 'are' : 'is'} ${bedrooms} bedroom${Number(bedrooms) > 1 ? 's' : ''} and ${bathrooms} bathroom${Number(bathrooms) > 1 ? 's' : ''}. ${list ? `Highlights include ${list}.` : ''} ${nearMetro ? 'The metro is a short walk away.' : 'Parking is available nearby.'} ${quiet ? 'The street is quiet through the day.' : 'The flat is in a lively part of the city.'} Available from ${availableFrom}.`
     setDescription(text)
     setGenerated(true)
-    showToast('AI draft generated — edit any sentence you like.')
+    showToast('Draft generated — edit any sentence you like.')
   }
 
   const completeness = [
@@ -131,7 +131,7 @@ export default function AddProperty() {
     { label: 'Description drafted', ok: description.length > 40 },
   ]
 
-  const save = (status: 'draft' | 'pending') => {
+  const save = async (status: 'draft' | 'pending') => {
     if (!validateStep1()) {
       setStep(0)
       return
@@ -158,21 +158,24 @@ export default function AddProperty() {
       deposit: Number(deposit || rent),
       qualityScore: 74 + (photos.length >= 3 ? 8 : 0) + (description.length > 80 ? 6 : 0),
     }
-    if (editing && existing) {
-      updateListing(existing.id, payload)
-      setListingStatus(existing.id, status)
-    } else {
-      addListing({ ...payload, title, rent: Number(rent) })
-    }
-    window.setTimeout(() => {
-      setSaving(false)
+    try {
+      if (editing && existing) {
+        await updateListing(existing.id, payload)
+        await setListingStatus(existing.id, status === 'draft' ? 'draft' : 'pending')
+      } else {
+        await addListing({ ...payload, title, rent: Number(rent), status })
+      }
       showToast(
         status === 'draft'
-          ? 'Draft saved. You can finish it from My listings.'
+          ? 'Draft saved in the database. You can finish it from My listings.'
           : 'Listing submitted. A human reviews it before publication.',
       )
       navigate('/owner/listings')
-    }, 500)
+    } catch {
+      showToast('The listing could not be saved. Check the fields and try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -268,7 +271,7 @@ export default function AddProperty() {
                 </Field>
                 <Field label="City">
                   <select value={city} onChange={(e) => setCity(e.target.value)} className="select">
-                    {['Ariana', 'Tunis', 'La Marsa', 'Ben Arous', 'Manouba', 'Sidi Bou Said', 'Gammarth'].map(
+                    {TUNISIA_CITIES.map(
                       (c) => (
                         <option key={c}>{c}</option>
                       ),
@@ -332,7 +335,7 @@ export default function AddProperty() {
               </div>
 
               <div className="mt-3">
-                <p className="field-label">Or use a demo photo</p>
+                <p className="field-label">Or use a sample photo</p>
                 <div className="flex flex-wrap gap-1.5">
                   {demoPhotos.map((src) => (
                     <button
@@ -437,8 +440,8 @@ export default function AddProperty() {
               <div className="mt-4 flex gap-2.5 rounded-xl bg-clay-soft px-4 py-3">
                 <Info size={14} className="mt-0.5 shrink-0 text-clay" />
                 <p className="text-[10px] leading-relaxed text-[#8a5a46]">
-                  Only list a home you are authorised to rent out. Administrators may ask for proof
-                  of ownership before publication. This is a demo; nothing is verified.
+                  Only list a home you are authorised to rent out. Administrators review every
+                  submission and may ask for proof of ownership before publication.
                 </p>
               </div>
             </div>

@@ -233,7 +233,7 @@ export function AdminPending() {
             against your account.
           </p>
         </div>
-        <Badge tone="amber">{queue.length} in the demo queue</Badge>
+        <Badge tone="amber">{queue.length} in the review queue</Badge>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[240px_1fr]">

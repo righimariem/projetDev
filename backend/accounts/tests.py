@@ -34,6 +34,39 @@ def test_register_proprietaire_creates_profil(client):
     assert hasattr(user, 'profil_proprietaire')
 
 
+def test_register_locataire_enregistre_les_preferences_choisies(client):
+    resp = client.post(reverse('register'), {
+        'username': 'choix',
+        'email': 'choix@homey.tn',
+        'password': 'motdepasse123',
+        'role': 'locataire',
+        'ville': 'Sousse',
+        'preferences': {
+            'budget_max': 850,
+            'chambres_souhaitees': 2,
+            'meuble': True,
+            'pres_metro': False,
+            'calme': True,
+        },
+    }, format='json')
+    assert resp.status_code == status.HTTP_201_CREATED
+    profil = ProfilLocataire.objects.get(user__username='choix')
+    assert profil.ville == 'Sousse'
+    assert profil.budget_max == 850 and profil.chambres_souhaitees == 2
+    assert profil.meuble is True and profil.pres_metro is False and profil.calme is True
+
+
+def test_register_locataire_sans_preferences_ne_devine_rien(client):
+    client.post(reverse('register'), {
+        'username': 'neutre',
+        'password': 'motdepasse123',
+        'role': 'locataire',
+    })
+    profil = ProfilLocataire.objects.get(user__username='neutre')
+    assert profil.meuble is False and profil.pres_metro is False and profil.calme is False
+    assert profil.budget_max is None
+
+
 def test_register_admin_refuse(client):
     resp = client.post(reverse('register'), {
         'username': 'evil', 'password': 'motdepasse123', 'role': 'admin',

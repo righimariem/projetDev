@@ -1,12 +1,13 @@
 import { LayoutGrid, List, MapPin, RotateCcw, Search, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { cn, money, scoreListing } from '../lib'
+import { cn, money, scoreListing, TUNISIA_CITIES } from '../lib'
 import { useDemo } from '../store'
 import ListingCard from '../ListingCard'
 import { Badge, EmptyState, Field, Switch } from '../ui'
 
-const cities = ['Ariana', 'Tunis', 'La Marsa', 'Ben Arous', 'Manouba', 'Sidi Bou Said', 'Gammarth']
+const cities = TUNISIA_CITIES
+const normalizeCity = (value: string) => value.trim().toLowerCase()
 const types = ['Apartment', 'Studio', 'Villa', 'Room', 'House']
 
 export default function ExplorePage() {
@@ -39,7 +40,7 @@ export default function ExplorePage() {
   const results = useMemo(() => {
     const rows = listings
       .filter((l) => l.status === 'published')
-      .filter((l) => (city ? l.city === city : true))
+      .filter((l) => (city ? normalizeCity(l.city) === normalizeCity(city) : true))
       .filter((l) => (type ? l.type === type : true))
       .filter((l) => (bedrooms ? l.bedrooms >= Number(bedrooms) : true))
       .filter((l) => (furnished ? l.furnished : true))
@@ -79,7 +80,7 @@ export default function ExplorePage() {
 
       <Field label="Location">
         <select value={city} onChange={(e) => setCity(e.target.value)} className="select">
-          <option value="">Anywhere</option>
+          <option value="">All Tunisia</option>
           {cities.map((c) => (
             <option key={c}>{c}</option>
           ))}

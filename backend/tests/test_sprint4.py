@@ -37,9 +37,11 @@ def test_features_completes():
 
 # ---------- Endpoint F6 ----------
 
-def test_estimate_price_requiert_auth(client):
+def test_estimate_price_est_public(client):
+    """L'estimateur de prix est un outil public (limité par throttling)."""
     resp = client.post(reverse('estimate-price'), {'ville': 'Tunis', 'surface': 60}, format='json')
-    assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+    assert resp.status_code == status.HTTP_200_OK
+    assert 'prix_estime' in resp.data
 
 
 def test_estimate_price_valide_surface(client, django_user_model):

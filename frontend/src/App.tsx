@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { PublicLayout, RequireRole, WorkspaceLayout } from './homey/layouts'
-import { ToastHost } from './homey/ui'
+import { useDemo } from './homey/store'
+import { Logo, ToastHost } from './homey/ui'
 import HomePage from './homey/pages/Home'
 import ExplorePage from './homey/pages/Explore'
 import ListingDetailPage from './homey/pages/ListingDetail'
@@ -40,9 +42,38 @@ function ScrollToTop() {
   return null
 }
 
+function BootGate({ children }: { children: ReactNode }) {
+  const ready = useDemo((s) => s.ready)
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    void useDemo.getState().hydrate()
+    // Filet de sécurité : une API momentanément indisponible ne doit pas bloquer l'écran.
+    const timer = window.setTimeout(() => {
+      if (!useDemo.getState().ready) useDemo.setState({ ready: true, loading: false })
+    }, 6000)
+    return () => window.clearTimeout(timer)
+  }, [])
+  if (!ready) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-cream">
+        <div className="text-center">
+          <Logo />
+          <p className="mt-4 text-[11px] tracking-[0.18em] text-muted uppercase">
+            Loading Homey…
+          </p>
+        </div>
+      </div>
+    )
+  }
+  return <>{children}</>
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <BootGate>
       <BrowserRouter>
         <ScrollToTop />
         <Routes>
@@ -62,6 +93,7 @@ export default function App() {
             <Route path="/messages" element={<MessagesPage />} />
             <Route path="/messages/:id" element={<MessagesPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/preferences" element={<Navigate to="/profile?tab=preferences" replace />} />
             <Route path="/favoris" element={<Navigate to="/profile?tab=favorites" replace />} />
           </Route>
 
@@ -108,6 +140,7 @@ export default function App() {
         </Routes>
         <ToastHost />
       </BrowserRouter>
+      </BootGate>
     </QueryClientProvider>
   )
 }
