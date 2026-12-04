@@ -1,10 +1,10 @@
-import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { cn, TUNISIA_CITIES } from '../lib'
 import { useDemo } from '../store'
 import type { Role } from '../types'
-import { Avatar, Logo, Switch } from '../ui'
+import { Logo, Switch } from '../ui'
 
 const demoCredentials: Record<Role, { email: string; password: string; label: string }> = {
   tenant: { email: 'amira.khelifi@example.com', password: 'homey2026', label: 'Tenant' },
@@ -88,12 +88,6 @@ export function LoginPage() {
     const actualRole = me?.role ?? role
     const target = actualRole === 'admin' ? '/admin' : next || (actualRole === 'owner' ? '/owner' : '/')
     navigate(target, { replace: true })
-  }
-
-  const fill = () => {
-    setEmail(demoCredentials[role].email)
-    setPassword(demoCredentials[role].password)
-    setError('')
   }
 
   return (
