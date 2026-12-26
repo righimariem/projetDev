@@ -7,14 +7,18 @@ import {
   Heart,
   Home,
   MapPin,
+  Plus,
   Search,
   Sparkles,
   UserRound,
+  Users,
+  X,
 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { lifestyleOptions } from '../data'
 import { backend } from '../api'
+import type { ApiProposition } from '../api'
 import { cn, money, scoreRoommate, TUNISIA_CITIES } from '../lib'
 import { useCurrentUser, useDemo } from '../store'
 import type { RoommateProfile } from '../types'
@@ -29,11 +33,28 @@ export default function RoommatesPage() {
   const prefs = useDemo((s) => s.prefs)
   const setPrefs = useDemo((s) => s.setPrefs)
   const startConversation = useDemo((s) => s.startConversation)
+  const refreshConversations = useDemo((s) => s.refreshConversations)
   const user = useCurrentUser()
   const navigate = useNavigate()
   const resultsRef = useRef<HTMLDivElement>(null)
 
-  const [budget, setBudget] = useState(String(prefs.budgetMax))
+  const [searchParams] = useSearchParams()
+  const [budget, setBudget] = useState(prefs.budgetMax ? String(prefs.budgetMax) : '')
+  // « Just me » : budget strict. « With a roommate » : budget du duo = les deux budgets.
+  const [budgetMode, setBudgetMode] = useState<'solo' | 'duo'>(() =>
+    searchParams.get('binome') ? 'duo' : 'solo',
+  )
+  // « With roommates » : un budget par colocataire (liste dans ?binome=300,250).
+  const [mateBudgets, setMateBudgets] = useState<string[]>(() => {
+    const binome = searchParams.get('binome')
+    return binome ? binome.split(',').slice(0, 8) : ['']
+  })
+  const matesTotal =
+    budgetMode === 'duo' ? mateBudgets.reduce((sum, b) => sum + (Number(b) || 0), 0) : 0
+  const matesCount = budgetMode === 'duo' ? mateBudgets.filter((b) => Number(b) > 0).length : 0
+  const effectiveBudget = Number(budget) + matesTotal
+  // Le budget filtre d'abord le loyer. La caution est une option à cocher.
+  const [includeDeposit, setIncludeDeposit] = useState(() => searchParams.get('caution') === '1')
   const [city, setCity] = useState(prefs.city)
   const [layout, setLayout] = useState(prefs.layout)
   const [duration, setDuration] = useState('12 months')
@@ -45,8 +66,59 @@ export default function RoommatesPage() {
   const [submitted, setSubmitted] = useState(false)
   const [selected, setSelected] = useState<RoommateProfile | null>(null)
   const [proposed, setProposed] = useState<string[]>([])
+  const [incoming, setIncoming] = useState<ApiProposition[]>([])
+  const [busyProposal, setBusyProposal] = useState<number | null>(null)
 
   const me = roommates.find((r) => r.userId === user?.id)
+
+  // Propositions de binôme reçues (à confirmer) et envoyées (déjà proposées).
+  useEffect(() => {
+    if (!user || user.role !== 'tenant') {
+      setIncoming([])
+      return
+    }
+    let alive = true
+    backend
+      .propositions()
+      .then(({ data }) => {
+        if (!alive) return
+        setIncoming(
+          data.filter((p) => String(p.destinataire.id) === user.id && p.statut === 'en_attente'),
+        )
+        const sent = data
+          .filter((p) => String(p.expediteur.id) === user.id && p.statut === 'en_attente')
+          .map((p) => String(p.destinataire.id))
+        setProposed((prev) => Array.from(new Set([...prev, ...sent])))
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [user])
+
+  const answerProposal = async (proposal: ApiProposition, action: 'accepter' | 'refuser') => {
+    setBusyProposal(proposal.id)
+    const name =
+      `${proposal.expediteur.first_name} ${proposal.expediteur.last_name}`.trim() ||
+      proposal.expediteur.username
+    try {
+      const { data } = await backend.respondProposal(proposal.id, action)
+      setIncoming((prev) => prev.filter((p) => p.id !== proposal.id))
+      if (action === 'refuser') {
+        showToast(`Proposal from ${name.split(' ')[0]} declined.`)
+        return
+      }
+      await refreshConversations().catch(() => undefined)
+      showToast(
+        `You and ${name.split(' ')[0]} are now roommates. The group chat with the owner is open.`,
+      )
+      if (data.conversation_id) navigate(`/messages/${data.conversation_id}`)
+    } catch {
+      showToast('The proposal could not be updated. Please try again.')
+    } finally {
+      setBusyProposal(null)
+    }
+  }
 
   const results = useMemo(
     () =>
@@ -54,7 +126,7 @@ export default function RoommatesPage() {
         .filter((r) => r.userId !== user?.id)
         .map((profile) => {
           const account = users.find((u) => u.id === profile.userId)
-          const local = scoreRoommate(profile, { budgetMax: Number(budget), city, layout }, me)
+          const local = scoreRoommate(profile, { budgetMax: effectiveBudget, city, layout }, me)
           const persisted = roommateScores[profile.userId]
           return {
             profile,
@@ -64,7 +136,7 @@ export default function RoommatesPage() {
           }
         })
         .sort((a, b) => b.score - a.score),
-    [roommates, roommateScores, users, budget, city, layout, me, user],
+    [roommates, roommateScores, users, effectiveBudget, city, layout, me, user],
   )
 
   const submit = async (e: React.FormEvent) => {
@@ -119,6 +191,54 @@ export default function RoommatesPage() {
       </section>
 
       <section className="container-page py-8">
+        {incoming.length > 0 && (
+          <div className="mb-5 rounded-2xl border border-[#bcd0bf] bg-[#fbfcf8] p-4 sm:p-5">
+            <p className="eyebrow">Roommate confirmation</p>
+            <h2 className="display mt-1 text-[26px]">Proposals waiting for your answer</h2>
+            <p className="mt-1 text-[11px] text-muted">
+              Confirm your roommate to open one group chat with you, your roommate and the owner.
+            </p>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              {incoming.map((p) => {
+                const name =
+                  `${p.expediteur.first_name} ${p.expediteur.last_name}`.trim() ||
+                  p.expediteur.username
+                const account = users.find((u) => u.id === String(p.expediteur.id))
+                return (
+                  <article
+                    key={p.id}
+                    className="flex items-center gap-3 rounded-xl border border-line bg-white p-3"
+                  >
+                    <Avatar src={account?.avatar || p.expediteur.avatar || ''} name={name} size={42} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12px] font-medium">{name}</p>
+                      <p className="text-[10px] text-muted">
+                        Compatibility {p.score}% · wants to share a home with you
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1.5">
+                      <button
+                        onClick={() => answerProposal(p, 'refuser')}
+                        disabled={busyProposal === p.id}
+                        className="btn btn-outline btn-sm"
+                      >
+                        Decline
+                      </button>
+                      <button
+                        onClick={() => answerProposal(p, 'accepter')}
+                        disabled={busyProposal === p.id}
+                        className="btn btn-primary btn-sm"
+                      >
+                        <Check size={11} /> Confirm
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-3 md:grid-cols-3">
           <Link to="/properties" className="card card-hover flex items-start gap-3 p-4">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mint text-forest">
@@ -182,13 +302,83 @@ export default function RoommatesPage() {
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <Field label="Monthly budget (DT)">
+              <Field label={budgetMode === 'duo' ? 'Your monthly budget (DT)' : 'Monthly budget (DT)'}>
                 <input
                   value={budget}
                   onChange={(e) => setBudget(e.target.value.replace(/\D/g, ''))}
                   className="input"
                   placeholder="700"
                 />
+                <div className="mt-2 flex gap-1.5">
+                  {([
+                    ['solo', 'Just me'],
+                    ['duo', 'With roommates'],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setBudgetMode(value)}
+                      className={cn('chip text-[10px]', budgetMode === value && 'chip-active')}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {budgetMode === 'duo' && (
+                  <div className="mt-2 space-y-1.5">
+                    {mateBudgets.map((value, index) => (
+                      <div key={index} className="flex items-center gap-1.5">
+                        <input
+                          value={value}
+                          onChange={(e) =>
+                            setMateBudgets((prev) =>
+                              prev.map((v, i) =>
+                                (i === index ? e.target.value.replace(/\D/g, '') : v),
+                              ),
+                            )
+                          }
+                          placeholder={index === 0 ? "Roommate's budget (DT)" : `Roommate ${index + 1} budget (DT)`}
+                          className="input"
+                        />
+                        {mateBudgets.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setMateBudgets((prev) => prev.filter((_, i) => i !== index))}
+                            className="shrink-0 text-muted-soft hover:text-rose-ink"
+                            aria-label="Remove roommate"
+                          >
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {mateBudgets.length < 8 && (
+                      <button
+                        type="button"
+                        onClick={() => setMateBudgets((prev) => [...prev, ''])}
+                        className="chip text-[10px]"
+                      >
+                        <Plus size={9} /> Add roommate
+                      </button>
+                    )}
+                    {budget && (
+                      <p className="mt-1 text-[10px] text-muted-soft">
+                        Shared rent up to {money(effectiveBudget)} (your {money(Number(budget))} +{' '}
+                        {money(matesTotal)}
+                        {matesCount > 1 ? ` from ${matesCount} roommates` : ''}).
+                      </p>
+                    )}
+                  </div>
+                )}
+                <label className="mt-2 flex items-start gap-2 text-[10px] text-muted">
+                  <input
+                    type="checkbox"
+                    checked={includeDeposit}
+                    onChange={(e) => setIncludeDeposit(e.target.checked)}
+                    className="mt-0.5 accent-[#1f4b3a]"
+                  />
+                  Include deposit (cautionnement) in budget
+                </label>
               </Field>
               <Field label="Preferred location">
                 <select value={city} onChange={(e) => setCity(e.target.value)} className="select">
@@ -336,7 +526,8 @@ export default function RoommatesPage() {
                   </p>
                 </div>
                 <Badge tone="green">
-                  <MapPin size={10} /> {city} · {money(Number(budget))}
+                  <MapPin size={10} /> {city} · {money(effectiveBudget)}
+                  {budgetMode === 'duo' && ' (group)'}
                 </Badge>
               </div>
 
@@ -415,15 +606,6 @@ export default function RoommatesPage() {
                 })}
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
-                <p className="text-[11px] text-muted">
-                  Want to see the homes a pair like yours could afford? Homey combines both
-                  budgets for a shared search.
-                </p>
-                <Link to="/properties" className="btn btn-primary btn-sm">
-                  <Home size={12} /> Browse shared homes
-                </Link>
-              </div>
             </>
           ) : (
             <div className="mt-8 rounded-2xl border border-dashed border-line bg-white/60 p-8 text-center">
@@ -434,6 +616,41 @@ export default function RoommatesPage() {
               </p>
             </div>
           )}
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4">
+          <div>
+            <p className="flex items-center gap-1.5 text-[11px] font-medium">
+              <Users size={12} /> Searching together?
+            </p>
+            <p className="mt-1 text-[11px] text-muted">
+              Homey adds every roommate's budget for a shared search.{' '}
+              {(budgetMode === 'duo' && matesTotal > 0) || results[0] ? (
+                <span className="font-medium text-forest">
+                  {money(
+                    Number(budget) +
+                      (budgetMode === 'duo' && matesTotal > 0
+                        ? matesTotal
+                        : (results[0]?.profile.budget ?? 0)),
+                  )}{' '}
+                  for the group.
+                </span>
+              ) : null}
+            </p>
+          </div>
+          <Link
+            to={`/properties?${new URLSearchParams({
+              ...(budget ? { budget } : {}),
+              caution: includeDeposit ? '1' : '0',
+              // Le budget d'un colocataire n'est ajouté qu'en mode « With roommates ».
+              ...(budgetMode === 'duo' && matesTotal > 0
+                ? { binome: mateBudgets.filter((b) => Number(b) > 0).join(',') }
+                : {}),
+            }).toString()}`}
+            className="btn btn-primary btn-sm"
+          >
+            <Home size={12} /> Browse shared homes
+          </Link>
         </div>
       </section>
 
@@ -495,7 +712,7 @@ export default function RoommatesPage() {
       <section className="container-page pb-4">
         <div className="rounded-2xl border border-line bg-white p-4 text-[10.5px] text-muted">
           {listings.filter((l) => l.status === 'published').length} published homes ·{' '}
-          {roommates.length} roommate profiles with live preferences · scores are advisory, not a
+          {roommates.length} roommate profiles with saved preferences · scores are advisory, not a
           promise of suitability.
         </div>
       </section>

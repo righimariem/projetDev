@@ -21,9 +21,12 @@ import AddProperty from './homey/pages/owner/AddProperty'
 import OwnerRequests from './homey/pages/owner/Requests'
 import OwnerNotifications from './homey/pages/owner/Notifications'
 import OwnerProfile from './homey/pages/owner/Profile'
+import OwnerPro from './homey/pages/owner/Pro'
 import { AdminAlerts, AdminDashboard, AdminPending } from './homey/pages/admin/Admin'
 import {
+  AdminBoosts,
   AdminListings,
+  AdminPro,
   AdminMatching,
   AdminSettings,
   AdminStatistics,
@@ -113,6 +116,7 @@ export default function App() {
             <Route path="/owner/messages/:id" element={<MessagesPage />} />
             <Route path="/owner/requests" element={<OwnerRequests />} />
             <Route path="/owner/notifications" element={<OwnerNotifications />} />
+            <Route path="/owner/pro" element={<OwnerPro />} />
             <Route path="/owner/profile" element={<OwnerProfile />} />
           </Route>
 
@@ -132,6 +136,8 @@ export default function App() {
             <Route path="/admin/owners" element={<AdminUsers role="owner" />} />
             <Route path="/admin/tenants" element={<AdminUsers role="tenant" />} />
             <Route path="/admin/matching" element={<AdminMatching />} />
+            <Route path="/admin/boosts" element={<AdminBoosts />} />
+            <Route path="/admin/pro" element={<AdminPro />} />
             <Route path="/admin/statistics" element={<AdminStatistics />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
           </Route>

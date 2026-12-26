@@ -5,12 +5,14 @@ import {
   Building2,
   ChevronDown,
   ClipboardList,
+  Crown,
   FileClock,
   Heart,
   House,
   LayoutDashboard,
   LogOut,
   Mail,
+  Megaphone,
   Menu,
   MessageSquare,
   PlusCircle,
@@ -232,7 +234,7 @@ export function PublicLayout() {
           </nav>
           <div className="ml-auto flex items-center gap-1.5">
             <span className="mr-1 hidden items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[9px] font-semibold tracking-[0.12em] text-forest uppercase sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Live data
+              <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Connected
             </span>
             <Link
               to="/properties"
@@ -352,7 +354,7 @@ export function PublicLayout() {
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Secured with JWT
               </span>
-              <span>Data stored in the Homey database</span>
+              <span>Stored in the Homey database</span>
             </span>
           </div>
         </div>
@@ -385,6 +387,7 @@ const ownerNav = [
   { to: '/owner/messages', label: 'Messages', icon: MessageSquare },
   { to: '/owner/requests', label: 'Requests', icon: ClipboardList },
   { to: '/owner/notifications', label: 'Notifications', icon: Bell },
+  { to: '/owner/pro', label: 'Pro plan', icon: Crown },
   { to: '/owner/profile', label: 'Profile', icon: User },
 ]
 
@@ -397,6 +400,8 @@ const adminNav = [
   { to: '/admin/pending', label: 'Pending Listings', icon: FileClock },
   { to: '/admin/alerts', label: 'AI Alerts', icon: Sparkles },
   { to: '/admin/matching', label: 'Matching', icon: Heart },
+  { to: '/admin/boosts', label: 'Boost payments', icon: Megaphone },
+  { to: '/admin/pro', label: 'Pro subscriptions', icon: Crown },
   { to: '/admin/statistics', label: 'Statistics', icon: TrendingUp },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ]
@@ -411,6 +416,9 @@ const titleFromPath = (path: string) => {
   if (path === '/owner/requests') return 'Requests'
   if (path === '/owner/notifications') return 'Notifications'
   if (path === '/owner/profile') return 'Profile'
+  if (path === '/owner/pro') return 'Pro plan'
+  if (path === '/admin/boosts') return 'Boost payments'
+  if (path === '/admin/pro') return 'Pro subscriptions'
   const seg = path.replace('/admin/', '').replace(/-/g, ' ')
   return seg.charAt(0).toUpperCase() + seg.slice(1)
 }
@@ -520,7 +528,7 @@ export function WorkspaceLayout({ role }: { role: 'owner' | 'admin' }) {
           </div>
           <div className="ml-auto flex items-center gap-2">
             <Badge tone="outline" className="hidden sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Live data
+              <span className="h-1.5 w-1.5 rounded-full bg-forest" /> Connected
             </Badge>
             <NotificationsBell />
             <Link

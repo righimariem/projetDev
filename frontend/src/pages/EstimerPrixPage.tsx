@@ -50,7 +50,7 @@ export default function EstimerPrixPage() {
       <div>
         <h1 className="text-2xl font-bold">Estimer un prix</h1>
         <p className="text-gray-500 text-sm mt-1">
-          Le modèle ML (F6) estime le loyer mensuel à partir des caractéristiques du bien.
+          Le modèle ML estime le loyer mensuel à partir des caractéristiques du bien.
         </p>
       </div>
 

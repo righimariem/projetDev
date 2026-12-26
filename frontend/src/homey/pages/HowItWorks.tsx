@@ -168,7 +168,7 @@ export default function HowItWorksPage() {
               'Rent compared with similar homes nearby',
               'Description checked against the declared layout',
               'Photo quality and duplicates reviewed',
-              'Human approval before the listing goes live',
+              'Human approval before the listing is published',
             ].map((item) => (
               <li key={item} className="flex items-start gap-2 text-[11.5px] text-muted">
                 <Check size={12} className="mt-0.5 shrink-0 text-forest" /> {item}

@@ -15,6 +15,7 @@ import { analyzeListing, cn, dateLabel, money } from '../../lib'
 import { useCurrentUser, useDemo } from '../../store'
 import type { Listing } from '../../types'
 import { Badge, EmptyState, MatchRing, Modal, StatusPill } from '../../ui'
+import BoostModal from './BoostModal'
 
 const tabs = [
   ['all', 'All'],
@@ -34,6 +35,7 @@ export default function OwnerListings() {
   const [search, setSearch] = useState('')
   const [menu, setMenu] = useState<string | null>(null)
   const [review, setReview] = useState<Listing | null>(null)
+  const [boost, setBoost] = useState<Listing | null>(null)
   const navigate = useNavigate()
 
   const mine = listings.filter((l) => l.ownerId === user?.id)
@@ -148,7 +150,14 @@ export default function OwnerListings() {
             <div className="flex min-w-0 items-center gap-3">
               <img src={l.photos[0]} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" />
               <div className="min-w-0">
-                <p className="truncate text-[11.5px] font-medium">{l.title}</p>
+                <p className="flex items-center gap-1.5 text-[11.5px] font-medium">
+                  <span className="truncate">{l.title}</span>
+                  {l.featured && (
+                    <Badge tone="amber" className="shrink-0">
+                      Featured
+                    </Badge>
+                  )}
+                </p>
                 <p className="truncate text-[9.5px] text-muted">
                   {l.neighbourhood}, {l.city} · {l.layout} · {l.surface} m²
                 </p>
@@ -198,6 +207,17 @@ export default function OwnerListings() {
                     >
                       AI quality analysis
                     </button>
+                    {l.status === 'published' && (
+                      <button
+                        onClick={() => {
+                          setBoost(l)
+                          setMenu(null)
+                        }}
+                        className="block w-full rounded-lg px-2.5 py-1.5 text-left text-[10.5px] text-muted hover:bg-cream"
+                      >
+                        {l.featured ? 'Boost active — details' : 'Boost listing · 20 DT'}
+                      </button>
+                    )}
                     <Link
                       to={`/owner/listings/${l.id}/edit`}
                       onClick={() => setMenu(null)}
@@ -238,6 +258,8 @@ export default function OwnerListings() {
       >
         {review && <Analysis listing={review} />}
       </Modal>
+
+      <BoostModal listing={boost} onClose={() => setBoost(null)} />
     </div>
   )
 }

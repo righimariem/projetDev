@@ -1,7 +1,7 @@
-import { LayoutGrid, List, MapPin, RotateCcw, Search, SlidersHorizontal, Sparkles } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { LayoutGrid, List, MapPin, Plus, RotateCcw, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { cn, money, scoreListing, TUNISIA_CITIES } from '../lib'
+import { cn, money, moveInCost, scoreListing, TUNISIA_CITIES } from '../lib'
 import { useDemo } from '../store'
 import ListingCard from '../ListingCard'
 import { Badge, EmptyState, Field, Switch } from '../ui'
@@ -22,7 +22,23 @@ export default function ExplorePage() {
   const [type, setType] = useState(params.get('type') ?? '')
   const [bedrooms, setBedrooms] = useState(params.get('bedrooms') ?? '')
   const [minRent, setMinRent] = useState('')
-  const [maxRent, setMaxRent] = useState(params.get('budget') ?? '')
+  const [maxRent, setMaxRent] = useState(() => (params.get('budget') ?? '').replace(/\D/g, ''))
+  const [budgetMode, setBudgetMode] = useState<'solo' | 'duo'>(() =>
+    params.get('binome') ? 'duo' : 'solo',
+  )
+  // « With roommates » : un budget par colocataire (liste dans ?binome=300,250).
+  const [mateRents, setMateRents] = useState<string[]>(() => {
+    const binome = params.get('binome')
+    return binome ? binome.split(',').slice(0, 8) : ['']
+  })
+  const matesTotal = budgetMode === 'duo' ? mateRents.reduce((sum, r) => sum + (Number(r) || 0), 0) : 0
+  const matesCount = budgetMode === 'duo' ? mateRents.filter((r) => Number(r) > 0).length : 0
+  // Le budget filtre d'abord le loyer. La caution est une option à cocher.
+  const [includeDeposit, setIncludeDeposit] = useState(() => params.get('caution') === '1')
+  const ownMax = maxRent ? Number(maxRent) : null
+  // « Just me » : budget strict. « With roommates » : somme de tous les budgets.
+  const effectiveMax =
+    budgetMode === 'duo' ? (ownMax ?? 0) + matesTotal || null : ownMax
   const [furnished, setFurnished] = useState(false)
   const [amenities, setAmenities] = useState<string[]>([])
 
@@ -32,40 +48,101 @@ export default function ExplorePage() {
     setBedrooms('')
     setMinRent('')
     setMaxRent('')
+    setBudgetMode('solo')
+    setMateRents([''])
+    setIncludeDeposit(false)
     setFurnished(false)
     setAmenities([])
     setParams({})
   }
 
-  const results = useMemo(() => {
-    const rows = listings
+  // L'URL est la source de vérité quand elle change (lien depuis Roommates,
+  // bouton Précédent du navigateur…) : on remet les filtres à jour.
+  const paramsKey = params.toString()
+  const appliedParams = useRef(paramsKey)
+  useEffect(() => {
+    if (paramsKey === appliedParams.current) return
+    appliedParams.current = paramsKey
+    const p = new URLSearchParams(paramsKey)
+    setCity(p.get('city') ?? '')
+    setType(p.get('type') ?? '')
+    setBedrooms(p.get('bedrooms') ?? '')
+    setMaxRent((p.get('budget') ?? '').replace(/\D/g, ''))
+    const binome = p.get('binome')
+    setBudgetMode(binome ? 'duo' : 'solo')
+    setMateRents(binome ? binome.split(',').slice(0, 8) : [''])
+    setIncludeDeposit(p.get('caution') === '1')
+  }, [paramsKey])
+
+  // Les filtres actifs sont écrits dans l'URL : un rafraîchissement ou un
+  // partage du lien garde exactement la même recherche.
+  useEffect(() => {
+    const next = new URLSearchParams()
+    if (city) next.set('city', city)
+    if (type) next.set('type', type)
+    if (bedrooms) next.set('bedrooms', bedrooms)
+    if (maxRent) next.set('budget', maxRent)
+    const mates = mateRents.filter((r) => Number(r) > 0)
+    if (budgetMode === 'duo' && mates.length) next.set('binome', mates.join(','))
+    next.set('caution', includeDeposit ? '1' : '0')
+    const key = next.toString()
+    if (key === appliedParams.current) return
+    appliedParams.current = key
+    setParams(next, { replace: true })
+  }, [city, type, bedrooms, maxRent, budgetMode, mateRents, includeDeposit, setParams])
+
+  const matchingRows = (countDeposit: boolean) =>
+    listings
       .filter((l) => l.status === 'published')
       .filter((l) => (city ? normalizeCity(l.city) === normalizeCity(city) : true))
       .filter((l) => (type ? l.type === type : true))
       .filter((l) => (bedrooms ? l.bedrooms >= Number(bedrooms) : true))
       .filter((l) => (furnished ? l.furnished : true))
       .filter((l) => (minRent ? l.rent >= Number(minRent) : true))
-      .filter((l) => (maxRent ? l.rent <= Number(maxRent) : true))
+      .filter((l) =>
+        effectiveMax
+          ? (countDeposit ? moveInCost(l) : l.rent) <= effectiveMax
+          : true,
+      )
       .filter((l) => (amenities.length ? amenities.every((a) => l.amenities.includes(a)) : true))
-      .map((l) => ({
-        listing: l,
-        ...scoreListing(l, {
-          city: city || prefs.city,
-          budgetMax: maxRent ? Number(maxRent) : prefs.budgetMax,
-          layout: prefs.layout,
-          furnished: furnished || prefs.furnished,
-          nearMetro: prefs.nearMetro,
-          quiet: prefs.quiet,
-        }),
-      }))
+
+  const results = useMemo(() => {
+    const rows = matchingRows(includeDeposit).map((l) => ({
+      listing: l,
+      ...scoreListing(l, {
+        city: city || prefs.city,
+        budgetMax: effectiveMax ?? prefs.budgetMax,
+        layout: prefs.layout,
+        furnished: furnished || prefs.furnished,
+        nearMetro: prefs.nearMetro,
+        quiet: prefs.quiet,
+      }),
+    }))
 
     if (sort === 'price-asc') rows.sort((a, b) => a.listing.rent - b.listing.rent)
     else if (sort === 'price-desc') rows.sort((a, b) => b.listing.rent - a.listing.rent)
     else if (sort === 'newest')
       rows.sort((a, b) => b.listing.createdAt.localeCompare(a.listing.createdAt))
     else rows.sort((a, b) => b.score - a.score)
+    // Une annonce « Featured » (boost payé par le propriétaire) passe devant,
+    // quel que soit le tri ; l'ordre choisi reste intact dans chaque groupe.
+    rows.sort(
+      (a, b) => Number(Boolean(b.listing.featured)) - Number(Boolean(a.listing.featured)),
+    )
     return rows
-  }, [listings, city, type, bedrooms, furnished, minRent, maxRent, amenities, sort, prefs])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    listings, city, type, bedrooms, furnished, minRent, effectiveMax,
+    includeDeposit, amenities, sort, prefs,
+  ])
+
+  // Si la caution vide le résultat, on compte les mêmes recherches sans
+  // compter la caution, pour proposer une action utile au lieu d'un mur.
+  const countWithoutDeposit = useMemo(
+    () => (includeDeposit && effectiveMax ? matchingRows(false).length : 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [listings, city, type, bedrooms, furnished, minRent, effectiveMax, includeDeposit, amenities],
+  )
 
   const filterPanel = (
     <div className="space-y-5">
@@ -104,6 +181,81 @@ export default function ExplorePage() {
             className="input"
           />
         </div>
+        <div className="mt-2 flex gap-1.5">
+          {([
+            ['solo', 'Just me'],
+            ['duo', 'With roommates'],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setBudgetMode(value)}
+              className={cn('chip text-[10px]', budgetMode === value && 'chip-active')}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {budgetMode === 'duo' && (
+          <div className="mt-2 space-y-1.5">
+            {mateRents.map((value, index) => (
+              <div key={index} className="flex items-center gap-1.5">
+                <input
+                  value={value}
+                  onChange={(e) =>
+                    setMateRents((prev) =>
+                      prev.map((v, i) => (i === index ? e.target.value.replace(/\D/g, '') : v)),
+                    )
+                  }
+                  placeholder={index === 0 ? "Roommate's budget (DT)" : `Roommate ${index + 1} budget (DT)`}
+                  className="input"
+                />
+                {mateRents.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setMateRents((prev) => prev.filter((_, i) => i !== index))}
+                    className="shrink-0 text-muted-soft hover:text-rose-ink"
+                    aria-label="Remove roommate"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+            ))}
+            {mateRents.length < 8 && (
+              <button
+                type="button"
+                onClick={() => setMateRents((prev) => [...prev, ''])}
+                className="chip text-[10px]"
+              >
+                <Plus size={9} /> Add roommate
+              </button>
+            )}
+            {effectiveMax && (
+              <p className="mt-1 text-[10px] text-muted-soft">
+                {budgetMode === 'duo'
+                  ? `Shared budget ${money(effectiveMax)} (${money(ownMax ?? 0)} + ${money(matesTotal)}${matesCount > 1 ? ` from ${matesCount} roommates` : ''}).`
+                  : `Budget up to ${money(effectiveMax)}.`}
+              </p>
+            )}
+          </div>
+        )}
+        <label className="mt-2 flex items-start gap-2 text-[10px] text-muted">
+          <input
+            type="checkbox"
+            checked={includeDeposit}
+            onChange={(e) => setIncludeDeposit(e.target.checked)}
+            className="mt-0.5 accent-[#1f4b3a]"
+          />
+          Include deposit (cautionnement) in budget
+        </label>
+        {effectiveMax && (
+          <p className="mt-1 text-[10px] text-muted-soft">
+            {includeDeposit
+              ? `Rent + deposit must fit in ${money(effectiveMax)}. With 1 month of deposit, the rent must be at most ${money(Math.floor(effectiveMax / 2))}.`
+              : `Only the rent must fit in ${money(effectiveMax)} (deposit not counted).`}
+          </p>
+        )}
       </div>
 
       <Field label="Property type">
@@ -247,21 +399,45 @@ export default function ExplorePage() {
 
           {showFilters && <div className="card mb-4 p-5 lg:hidden">{filterPanel}</div>}
 
+          {results.some((r) => r.listing.featured) && (
+            <p className="mb-3 text-[10px] text-muted-soft">
+              Featured homes are paid placements from owners. They still respect your filters and
+              your budget.
+            </p>
+          )}
+
           {results.length === 0 ? (
-            <EmptyState
-              title="No homes match every filter yet"
-              text="Try widening the rent range or removing an amenity. You can also describe what you want in one sentence."
-              action={
-                <div className="flex gap-2">
-                  <button onClick={reset} className="btn btn-outline btn-sm">
-                    Reset filters
-                  </button>
-                  <Link to="/search/ai" className="btn btn-primary btn-sm">
-                    <Sparkles size={12} /> Ask Homey AI
-                  </Link>
-                </div>
-              }
-            />
+            includeDeposit && effectiveMax && countWithoutDeposit > 0 ? (
+              <EmptyState
+                title="No home fits once the deposit is added"
+                text={`Your ${money(effectiveMax)} budget must cover the rent and the deposit (1 month of rent, or more). With 1 month, that means rent up to ${money(Math.floor(effectiveMax / 2))} — too low for the current filters. Without counting the deposit, ${countWithoutDeposit} ${countWithoutDeposit === 1 ? 'home fits' : 'homes fit'} in ${money(effectiveMax)}.`}
+                action={
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={() => setIncludeDeposit(false)} className="btn btn-primary btn-sm">
+                      Search without the deposit
+                    </button>
+                    <button onClick={reset} className="btn btn-outline btn-sm">
+                      Reset filters
+                    </button>
+                  </div>
+                }
+              />
+            ) : (
+              <EmptyState
+                title="No homes match every filter yet"
+                text="Try widening the rent range or removing an amenity. You can also describe what you want in one sentence."
+                action={
+                  <div className="flex gap-2">
+                    <button onClick={reset} className="btn btn-outline btn-sm">
+                      Reset filters
+                    </button>
+                    <Link to="/search/ai" className="btn btn-primary btn-sm">
+                      <Sparkles size={12} /> Ask Homey AI
+                    </Link>
+                  </div>
+                }
+              />
+            )
           ) : view === 'grid' ? (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {results.map(({ listing, score }) => (

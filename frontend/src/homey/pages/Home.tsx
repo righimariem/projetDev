@@ -385,7 +385,7 @@ export default function HomePage() {
                 ))}
               </div>
               <p className="mt-4 text-[10px] text-muted-soft">
-                Scores are computed from live listings and your saved preferences.
+                Scores are computed from listings and your saved preferences.
               </p>
             </div>
           </div>
@@ -446,7 +446,7 @@ export default function HomePage() {
             </Link>
           </div>
           <p className="mt-5 text-[10px] text-muted-soft">
-            Live data · listings and accounts are stored in the Homey database
+            Listings and accounts are stored in the Homey database
           </p>
           <div className="mt-2 text-[10px] text-muted-soft">
             From {money(380)} per month · 9 cities across Tunisia

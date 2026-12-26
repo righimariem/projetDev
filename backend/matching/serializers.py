@@ -33,14 +33,22 @@ class PropositionSerializer(serializers.ModelSerializer):
     expediteur = ResumeLocataireSerializer(read_only=True)
     destinataire = ResumeLocataireSerializer(read_only=True)
     groupe_id = serializers.IntegerField(source='groupe.pk', read_only=True)
+    conversation_id = serializers.SerializerMethodField()
 
     class Meta:
         model = PropositionMatching
         fields = [
             'id', 'expediteur', 'destinataire', 'score', 'explications',
-            'statut', 'groupe_id', 'created_at', 'repondu_at',
+            'statut', 'groupe_id', 'conversation_id', 'created_at', 'repondu_at',
         ]
         read_only_fields = fields
+
+    def get_conversation_id(self, obj):
+        """Conversation de groupe (binôme + propriétaire) liée au groupe accepté."""
+        if not obj.groupe_id:
+            return None
+        conv = obj.groupe.conversations.order_by('-updated_at').first()
+        return conv.pk if conv else None
 
 
 class MembreGroupeSerializer(serializers.ModelSerializer):

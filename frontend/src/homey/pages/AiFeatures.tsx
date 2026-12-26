@@ -18,42 +18,42 @@ import { Badge, MatchRing, Switch } from '../ui'
 
 const features = [
   {
-    tag: 'F2',
+    tag: '01',
     icon: Home,
     title: 'Client → home recommendation',
     text: 'Your profile, budget and habits become a ranked list of homes. Each score is broken into the factors that pushed it up or down.',
     link: '/properties',
   },
   {
-    tag: 'F4',
+    tag: '02',
     icon: Users,
     title: 'Client → client matching',
     text: 'Two profiles are compared on budget, area, schedule, cleanliness and the way each person likes to live at home.',
     link: '/roommates',
   },
   {
-    tag: 'F5',
+    tag: '03',
     icon: Heart,
     title: 'Pair → home matching',
     text: 'After a mutual match, Homey combines both budgets and needs, then ranks homes that work for the two of you.',
     link: '/roommates',
   },
   {
-    tag: 'F6',
+    tag: '04',
     icon: Sparkles,
     title: 'Price estimation',
     text: 'A trained model estimates a fair monthly rent from location, surface, rooms, condition and amenities.',
     link: '#estimator',
   },
   {
-    tag: 'F7',
+    tag: '05',
     icon: ScanSearch,
     title: 'Anomaly detection',
     text: 'Prices far from comparable homes are flagged for a human review. A flag is not an accusation of fraud.',
     link: '#anomaly',
   },
   {
-    tag: 'F8',
+    tag: '06',
     icon: Lightbulb,
     title: 'Explainable reasoning',
     text: 'Every recommendation answers “why this one?” in plain language, so the score is never a black box.',
@@ -200,10 +200,10 @@ export default function AiFeaturesPage() {
       <section id="estimator" className="container-page py-4">
         <div className="grid overflow-hidden rounded-[26px] border border-line bg-white lg:grid-cols-2">
           <div className="p-6 sm:p-9">
-            <p className="eyebrow">F6 · price estimation</p>
+            <p className="eyebrow">Price estimation</p>
             <h2 className="display mt-2 text-[34px] sm:text-[40px]">What should this home rent for?</h2>
             <p className="mt-2 max-w-[420px] text-[12px] leading-relaxed text-muted">
-              A live call to the Django pricing model: it reads the same signals an owner would use,
+              A direct call to the Django pricing model: it reads the same signals an owner would use,
               then gives a range instead of a single confident number.
             </p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -336,7 +336,7 @@ export default function AiFeaturesPage() {
       <section id="anomaly" className="container-page py-10">
         <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
           <div className="card p-6">
-            <p className="eyebrow">F7 · anomaly detection</p>
+            <p className="eyebrow">Anomaly detection</p>
             <h2 className="display mt-2 text-[32px]">A price that deserves a second look</h2>
             <p className="mt-2 text-[12px] leading-relaxed text-muted">
               Homey compares each listing with similar homes nearby. When the gap is large, it
@@ -372,7 +372,7 @@ export default function AiFeaturesPage() {
           </div>
 
           <div className="rounded-2xl border border-line bg-[#f7f4ec] p-6">
-            <p className="eyebrow">F8 · explanation</p>
+            <p className="eyebrow">Explainable reasoning</p>
             <h2 className="display mt-2 text-[32px]">Why this recommendation?</h2>
             <div className="mt-4 rounded-2xl border border-line bg-white p-5">
               <div className="flex items-center gap-4">

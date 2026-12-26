@@ -1,6 +1,8 @@
-import { Check, Eye, Heart, Search, Sparkles, TrendingUp, Users } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Check, Crown, Eye, Heart, Megaphone, Search, Sparkles, TrendingUp, Users, Wallet } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { backend } from '../../api'
+import type { ApiAbonnementPro, ApiBoost } from '../../api'
 import { cn, dateLabel, money } from '../../lib'
 import { useDemo } from '../../store'
 import type { DemoUser } from '../../types'
@@ -207,8 +209,8 @@ export function AdminSettings() {
           <p className="eyebrow">Administration</p>
           <h1 className="display mt-2 text-[38px] leading-none">Settings</h1>
           <p className="mt-2 text-[12px] text-muted">
-            Platform identity, AI review thresholds and integration status. Changes apply to the live
-            only.
+            Platform identity, AI review thresholds and integration status. Changes apply to this
+            session only.
           </p>
         </div>
         <button
@@ -338,7 +340,7 @@ export function AdminSettings() {
             <button
               onClick={() => {
                 void useDemo.getState().resetDemo()
-                showToast('Data reloaded from the API.')
+                showToast('Reloaded from the API.')
               }}
               className="btn btn-outline btn-sm mt-3"
             >
@@ -398,7 +400,7 @@ export function AdminStatistics() {
         <StatCard label="Total views" value={views.toLocaleString('en-US')} icon={<Eye size={14} />} delta="↗ 9%" />
         <StatCard label="Published listings" value={published.length} icon={<Sparkles size={14} />} hint={`${listings.length} total`} />
         <StatCard label="Accounts" value={users.length} icon={<Users size={14} />} hint="all roles" />
-        <StatCard label="Visit requests" value={requests.length} icon={<Heart size={14} />} hint="live requests" />
+        <StatCard label="Visit requests" value={requests.length} icon={<Heart size={14} />} hint="requests" />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -481,7 +483,7 @@ export function AdminMatching() {
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Closest pairs" value={pairs.length} hint="computed live" />
+        <StatCard label="Closest pairs" value={pairs.length} hint="computed" />
         <StatCard label="Average compatibility" value={`${pairs.length ? Math.round(pairs.reduce((s, p) => s + p.score, 0) / pairs.length) : 0}%`} />
         <StatCard label="Shared lifestyle tags" value={pairs.reduce((s, p) => s + p.shared.length, 0)} hint="across pairs" />
         <StatCard label="Profiles available" value={roommates.length} hint="opt-in only" />
@@ -492,7 +494,7 @@ export function AdminMatching() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[12px] font-medium">Closest pairs</p>
-              <p className="text-[10px] text-muted">Computed from live profiles and preferences</p>
+              <p className="text-[10px] text-muted">Computed from profiles and preferences</p>
             </div>
             <Link to="/roommates" className="text-[10.5px] font-medium text-forest hover:underline">
               Open matching ↗
@@ -543,6 +545,395 @@ export function AdminMatching() {
           </p>
         </div>
       </div>
+    </div>
+  )
+}
+
+export function AdminBoosts() {
+  const [data, setData] = useState<{
+    boosts: ApiBoost[]
+    stats: { revenus: number; actifs: number; en_attente: number }
+  } | null>(null)
+  const [tab, setTab] = useState<'en_attente' | 'paye' | 'refuse' | 'all'>('en_attente')
+  const [busy, setBusy] = useState<number | null>(null)
+  const [error, setError] = useState('')
+
+  const load = () =>
+    backend
+      .adminBoosts()
+      .then(({ data }) => {
+        setData(data)
+        setError('')
+      })
+      .catch(() => setError('Unable to load the boost payments.'))
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const decide = async (boost: ApiBoost, action: 'valider' | 'refuser') => {
+    setBusy(boost.id)
+    try {
+      await backend.decideBoost(boost.id, action)
+      showToast(
+        action === 'valider'
+          ? 'Boost activated for 7 days.'
+          : 'Boost payment refused. The owner is notified.',
+      )
+      await load()
+      await useDemo.getState().refreshListings().catch(() => undefined)
+    } catch (err) {
+      const detail = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail
+      showToast(detail || 'Unable to update this boost.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const boosts = data?.boosts ?? []
+  const stats = data?.stats ?? { revenus: 0, actifs: 0, en_attente: 0 }
+  const rows = boosts.filter((b) => (tab === 'all' ? true : b.statut === tab))
+  const tabs = [
+    ['en_attente', 'To check'],
+    ['paye', 'Paid'],
+    ['refuse', 'Refused'],
+    ['all', 'All'],
+  ] as const
+  const statusOf = (b: ApiBoost) =>
+    b.statut === 'en_attente'
+      ? { tone: 'amber' as const, label: b.actif ? 'To check · featured' : 'Payment to check' }
+      : b.statut === 'refuse'
+        ? { tone: 'rose' as const, label: 'Refused' }
+        : b.actif
+          ? { tone: 'green' as const, label: 'Active' }
+          : { tone: 'sand' as const, label: 'Expired' }
+  const methodOf = (m: string) =>
+    m === 'd17' ? 'D17' : m === 'flouci' ? 'Flouci' : 'Bank transfer'
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Administration</p>
+          <h1 className="display mt-2 text-[38px] leading-none">Boost payments</h1>
+          <p className="mt-2 max-w-[560px] text-[12px] text-muted">
+            Owners pay 20 DT to feature a listing for 7 days at the top of search. The listing is
+            featured from the payment declaration. Check the transaction reference, then activate or
+            refuse the payment.
+          </p>
+        </div>
+        <Badge tone="amber">
+          <Megaphone size={10} /> {stats.en_attente} to check
+        </Badge>
+      </div>
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Revenue collected"
+          value={money(stats.revenus)}
+          icon={<Wallet size={14} />}
+          hint="all paid boosts"
+        />
+        <StatCard
+          label="Active boosts"
+          value={stats.actifs}
+          icon={<Megaphone size={14} />}
+          hint="featured right now"
+        />
+        <StatCard
+          label="Payments to check"
+          value={stats.en_attente}
+          icon={<Eye size={14} />}
+          hint="waiting for a human"
+        />
+        <StatCard label="Price per boost" value={money(20)} hint="7 days · paid once" />
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="flex gap-1 rounded-full border border-line bg-white p-1">
+          {tabs.map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={cn(
+                'rounded-full px-3 py-1 text-[10.5px] transition',
+                tab === key ? 'bg-sand font-medium text-ink' : 'text-muted hover:text-ink',
+              )}
+            >
+              {label}{' '}
+              <span className="ml-0.5 text-muted-soft">
+                {key === 'all' ? boosts.length : boosts.filter((b) => b.statut === key).length}
+              </span>
+            </button>
+          ))}
+        </div>
+        <button onClick={() => void load()} className="btn btn-outline btn-sm ml-auto">
+          Refresh
+        </button>
+      </div>
+
+      {error && (
+        <p className="mt-4 rounded-xl bg-rose-soft px-4 py-3 text-[11px] text-rose-ink">{error}</p>
+      )}
+
+      <div className="mt-4 space-y-2">
+        {rows.map((b) => {
+          const st = statusOf(b)
+          return (
+            <div key={b.id} className="card flex flex-wrap items-center gap-3 p-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11.5px] font-medium">{b.logement_titre}</p>
+                <p className="truncate text-[9.5px] text-muted">
+                  {b.proprietaire_nom} · {b.logement_ville} · {methodOf(b.methode)} · ref.{' '}
+                  <span className="font-medium text-ink">{b.reference_paiement}</span>
+                </p>
+                <p className="text-[9px] text-muted-soft">
+                  Requested {dateLabel(b.created_at.slice(0, 10))}
+                  {b.statut !== 'refuse' && b.expire_le
+                    ? ` · ${b.actif ? 'until' : 'ended'} ${dateLabel(b.expire_le.slice(0, 10))}`
+                    : ''}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11.5px] font-medium">{money(b.montant)}</p>
+                <p className="text-[8.5px] text-muted-soft">{b.duree_jours} days</p>
+              </div>
+              <div className="w-[125px]">
+                <Badge tone={st.tone}>{st.label}</Badge>
+              </div>
+              {b.statut === 'en_attente' ? (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => void decide(b, 'refuser')}
+                    disabled={busy === b.id}
+                    className="btn btn-outline btn-sm text-rose-ink"
+                  >
+                    Refuse
+                  </button>
+                  <button
+                    onClick={() => void decide(b, 'valider')}
+                    disabled={busy === b.id}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <Check size={11} /> Activate
+                  </button>
+                </div>
+              ) : (
+                <Link to={`/properties/${b.logement}`} className="btn btn-outline btn-sm">
+                  <Eye size={11} /> View
+                </Link>
+              )}
+            </div>
+          )
+        })}
+        {rows.length === 0 && (
+          <EmptyState
+            title="No boost payment in this tab"
+            text="When an owner declares a payment for a boost, it appears here for verification."
+          />
+        )}
+      </div>
+
+      <p className="mt-4 rounded-xl border border-line bg-white px-4 py-3 text-[9.5px] leading-relaxed text-muted">
+        The listing is already first in Explore and AI search with the Featured badge from the day
+        the owner declares payment, for 7 days. Activating the boost confirms the payment and
+        counts {money(20)} as revenue. Refusing a payment stops the boost and notifies the owner.
+      </p>
+    </div>
+  )
+}
+
+export function AdminPro() {
+  const [data, setData] = useState<{
+    abonnements: ApiAbonnementPro[]
+    stats: { revenus: number; actifs: number; en_attente: number }
+  } | null>(null)
+  const [tab, setTab] = useState<'en_attente' | 'paye' | 'refuse' | 'all'>('en_attente')
+  const [busy, setBusy] = useState<number | null>(null)
+  const [error, setError] = useState('')
+
+  const load = () =>
+    backend
+      .adminPro()
+      .then(({ data }) => {
+        setData(data)
+        setError('')
+      })
+      .catch(() => setError('Unable to load the Pro payments.'))
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const decide = async (abonnement: ApiAbonnementPro, action: 'valider' | 'refuser') => {
+    setBusy(abonnement.id)
+    try {
+      await backend.decidePro(abonnement.id, action)
+      showToast(
+        action === 'valider'
+          ? 'Pro subscription confirmed for 30 days.'
+          : 'Pro payment refused. The owner is notified and returns to the Free plan.',
+      )
+      await load()
+      await useDemo.getState().hydrate().catch(() => undefined)
+    } catch (err) {
+      const detail = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail
+      showToast(detail || 'Unable to update this Pro payment.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const abonnements = data?.abonnements ?? []
+  const stats = data?.stats ?? { revenus: 0, actifs: 0, en_attente: 0 }
+  const rows = abonnements.filter((a) => (tab === 'all' ? true : a.statut === tab))
+  const tabs = [
+    ['en_attente', 'To check'],
+    ['paye', 'Paid'],
+    ['refuse', 'Refused'],
+    ['all', 'All'],
+  ] as const
+  const statusOf = (a: ApiAbonnementPro) =>
+    a.statut === 'en_attente'
+      ? { tone: 'amber' as const, label: a.actif ? 'To check · Pro active' : 'Payment to check' }
+      : a.statut === 'refuse'
+        ? { tone: 'rose' as const, label: 'Refused' }
+        : a.actif
+          ? { tone: 'green' as const, label: 'Active' }
+          : { tone: 'sand' as const, label: 'Expired' }
+  const methodOf = (m: string) =>
+    m === 'd17' ? 'D17' : m === 'flouci' ? 'Flouci' : 'Bank transfer'
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Administration</p>
+          <h1 className="display mt-2 text-[38px] leading-none">Pro subscriptions</h1>
+          <p className="mt-2 max-w-[600px] text-[12px] text-muted">
+            Owners pay 49 DT per month for unlimited listings, detailed statistics, the Pro badge and
+            priority replies. Pro starts from the payment declaration. Check the transaction
+            reference, then confirm or refuse the payment.
+          </p>
+        </div>
+        <Badge tone="amber">
+          <Crown size={10} /> {stats.en_attente} to check
+        </Badge>
+      </div>
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Pro revenue collected"
+          value={money(stats.revenus)}
+          icon={<Wallet size={14} />}
+          hint="all paid subscriptions"
+        />
+        <StatCard
+          label="Active Pro accounts"
+          value={stats.actifs}
+          icon={<Crown size={14} />}
+          hint="Pro right now"
+        />
+        <StatCard
+          label="Payments to check"
+          value={stats.en_attente}
+          icon={<Eye size={14} />}
+          hint="waiting for a human"
+        />
+        <StatCard label="Price per month" value={money(49)} hint="30 days · paid once" />
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="flex gap-1 rounded-full border border-line bg-white p-1">
+          {tabs.map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={cn(
+                'rounded-full px-3 py-1 text-[10.5px] transition',
+                tab === key ? 'bg-sand font-medium text-ink' : 'text-muted hover:text-ink',
+              )}
+            >
+              {label}{' '}
+              <span className="ml-0.5 text-muted-soft">
+                {key === 'all' ? abonnements.length : abonnements.filter((a) => a.statut === key).length}
+              </span>
+            </button>
+          ))}
+        </div>
+        <button onClick={() => void load()} className="btn btn-outline btn-sm ml-auto">
+          Refresh
+        </button>
+      </div>
+
+      {error && (
+        <p className="mt-4 rounded-xl bg-rose-soft px-4 py-3 text-[11px] text-rose-ink">{error}</p>
+      )}
+
+      <div className="mt-4 space-y-2">
+        {rows.map((a) => {
+          const st = statusOf(a)
+          return (
+            <div key={a.id} className="card flex flex-wrap items-center gap-3 p-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11.5px] font-medium">{a.proprietaire_nom}</p>
+                <p className="truncate text-[9.5px] text-muted">
+                  {a.proprietaire_email || 'owner account'} · {methodOf(a.methode)} · ref.{' '}
+                  <span className="font-medium text-ink">{a.reference_paiement}</span>
+                </p>
+                <p className="text-[9px] text-muted-soft">
+                  Requested {dateLabel(a.created_at.slice(0, 10))}
+                  {a.statut !== 'refuse' && a.expire_le
+                    ? ` · ${a.actif ? 'until' : 'ended'} ${dateLabel(a.expire_le.slice(0, 10))}`
+                    : ''}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11.5px] font-medium">{money(a.montant)}</p>
+                <p className="text-[8.5px] text-muted-soft">{a.duree_jours} days</p>
+              </div>
+              <div className="w-[125px]">
+                <Badge tone={st.tone}>{st.label}</Badge>
+              </div>
+              {a.statut === 'en_attente' ? (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => void decide(a, 'refuser')}
+                    disabled={busy === a.id}
+                    className="btn btn-outline btn-sm text-rose-ink"
+                  >
+                    Refuse
+                  </button>
+                  <button
+                    onClick={() => void decide(a, 'valider')}
+                    disabled={busy === a.id}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <Check size={11} /> Activate
+                  </button>
+                </div>
+              ) : (
+                <span className="btn btn-outline btn-sm pointer-events-none opacity-60">
+                  {a.statut === 'paye' ? 'Confirmed' : 'Closed'}
+                </span>
+              )}
+            </div>
+          )
+        })}
+        {rows.length === 0 && (
+          <EmptyState
+            title="No Pro payment in this tab"
+            text="When an owner declares a payment for the Pro plan, it appears here for verification."
+          />
+        )}
+      </div>
+
+      <p className="mt-4 rounded-xl border border-line bg-white px-4 py-3 text-[9.5px] leading-relaxed text-muted">
+        Pro advantages (unlimited listings, detailed statistics, Pro badge, priority replies) are
+        active from the day the owner declares payment, for 30 days. Confirming the payment counts{' '}
+        {money(49)} as revenue. Refusing a payment stops the advantages and returns the owner to
+        the Free plan (3 listings maximum).
+      </p>
     </div>
   )
 }

@@ -1,9 +1,11 @@
 import {
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   Building2,
   CalendarDays,
   ClipboardList,
+  Crown,
   Eye,
   Heart,
   MessageSquare,
@@ -11,7 +13,10 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { backend } from '../../api'
+import type { ApiOwnerStats } from '../../api'
 import { dateLabel, money } from '../../lib'
 import { useCurrentUser, useDemo } from '../../store'
 import { AreaChart, Avatar, Badge, MatchRing, StatCard, StatusPill } from '../../ui'
@@ -42,7 +47,14 @@ export default function OwnerDashboard() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Owner workspace</p>
+          <p className="eyebrow flex items-center gap-2">
+            Owner workspace
+            {user.pro && (
+              <Badge tone="amber">
+                <Crown size={10} /> Pro
+              </Badge>
+            )}
+          </p>
           <h1 className="display mt-2 text-[40px] leading-none">Good morning, {user.name.split(' ')[0]}.</h1>
           <p className="mt-2 text-[12px] text-muted">
             A calm summary of your listings, the people interested, and what needs your attention
@@ -63,7 +75,12 @@ export default function OwnerDashboard() {
       </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Total listings" value={mine.length} icon={<Building2 size={14} />} hint="including drafts" />
+        <StatCard
+          label="Total listings"
+          value={mine.length}
+          icon={<Building2 size={14} />}
+          hint={user.pro ? 'unlimited on Pro' : `${mine.length} / 3 on the free plan`}
+        />
         <StatCard label="Active" value={active.length} icon={<Building2 size={14} />} hint="visible to tenants" />
         <StatCard label="Pending" value={pending.length} icon={<CalendarDays size={14} />} hint="awaiting review" />
         <StatCard label="Property views" value={views.toLocaleString('en-US')} icon={<Eye size={14} />} delta="↗ 12%" />
@@ -125,6 +142,8 @@ export default function OwnerDashboard() {
               ))}
             </div>
           </div>
+
+          <ProStatsCard pro={Boolean(user.pro)} />
         </div>
 
         <div className="space-y-4">
@@ -199,6 +218,12 @@ export default function OwnerDashboard() {
                 { to: '/owner/messages', icon: MessageSquare, label: 'Answer tenant messages', hint: `${unread} unread` },
                 { to: '/owner/profile', icon: Heart, label: 'Review your owner profile', hint: 'Reputation' },
                 { to: '/owner/listings', icon: Sparkles, label: 'See how listing analysis works', hint: 'Guide' },
+                {
+                  to: '/owner/pro',
+                  icon: Crown,
+                  label: user.pro ? 'Manage your Pro plan' : 'Discover Homey Pro',
+                  hint: user.pro ? 'Active' : '49 DT / month',
+                },
               ].map((item) => (
                 <Link
                   key={item.to}
@@ -225,6 +250,96 @@ export default function OwnerDashboard() {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+// Avantage Pro : statistiques détaillées réelles (vues, favoris, intéressés,
+// demandes de visite par annonce). En plan gratuit, carte de présentation
+// avec lien vers /owner/pro.
+function ProStatsCard({ pro }: { pro: boolean }) {
+  const [stats, setStats] = useState<ApiOwnerStats | null>(null)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    if (!pro) return
+    backend
+      .ownerStats()
+      .then(({ data }) => setStats(data))
+      .catch(() => setError(true))
+  }, [pro])
+
+  if (!pro) {
+    return (
+      <div className="card p-5">
+        <p className="flex items-center gap-1.5 text-[12px] font-medium">
+          <BarChart3 size={13} className="text-clay" /> Detailed statistics{' '}
+          <Badge tone="amber">
+            <Crown size={9} /> Pro
+          </Badge>
+        </p>
+        <p className="mt-1 text-[10px] leading-relaxed text-muted">
+          See views, saves, interested tenants and visit requests for each listing. Part of Homey
+          Pro — {money(49)} per month, with unlimited listings, the Pro badge and priority replies.
+        </p>
+        <Link to="/owner/pro" className="btn btn-primary btn-sm mt-3">
+          <Crown size={11} /> Discover Homey Pro
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <div className="card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="flex items-center gap-1.5 text-[12px] font-medium">
+            <BarChart3 size={13} className="text-forest" /> Detailed statistics{' '}
+            <Badge tone="amber">
+              <Crown size={9} /> Pro
+            </Badge>
+          </p>
+          <p className="text-[10px] text-muted">Real numbers from the database, per listing</p>
+        </div>
+        {stats && (
+          <span className="text-[9.5px] text-muted-soft">
+            {stats.total.annonces} listings · {stats.total.vues.toLocaleString('en-US')} views
+          </span>
+        )}
+      </div>
+      {error && (
+        <p className="mt-3 text-[10.5px] text-muted">Statistics are unavailable right now.</p>
+      )}
+      {!error && !stats && <p className="mt-3 text-[10.5px] text-muted">Loading…</p>}
+      {stats && (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-[10px]">
+            <thead className="text-[8.5px] tracking-[0.12em] text-muted uppercase">
+              <tr className="border-b border-line">
+                <th className="py-1.5 pr-2 font-semibold">Listing</th>
+                <th className="py-1.5 pr-2 text-right font-semibold">Views</th>
+                <th className="py-1.5 pr-2 text-right font-semibold">Saves</th>
+                <th className="py-1.5 pr-2 text-right font-semibold">Interested</th>
+                <th className="py-1.5 text-right font-semibold">Requests</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.par_annonce.slice(0, 6).map((a) => (
+                <tr key={a.id} className="border-b border-line-soft last:border-0">
+                  <td className="max-w-[180px] truncate py-1.5 pr-2 font-medium">{a.titre}</td>
+                  <td className="py-1.5 pr-2 text-right text-muted">{a.vues}</td>
+                  <td className="py-1.5 pr-2 text-right text-muted">{a.favoris}</td>
+                  <td className="py-1.5 pr-2 text-right text-muted">{a.interesses}</td>
+                  <td className="py-1.5 text-right text-muted">{a.demandes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {stats.par_annonce.length === 0 && (
+            <p className="mt-2 text-[10px] text-muted">Publish a listing to see its statistics.</p>
+          )}
+        </div>
+      )}
     </div>
   )
 }

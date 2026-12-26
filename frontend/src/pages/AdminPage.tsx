@@ -185,7 +185,7 @@ export default function AdminPage() {
       {onglet === 'anomalies' && (
         <div className="space-y-3">
           <p className="text-sm text-gray-500">
-            Prix potentiellement inhabituels détectés par le ML (F7) — à vérifier, sans conclure à une fraude.
+            Prix potentiellement inhabituels détectés par le ML — à vérifier, sans conclure à une fraude.
           </p>
           {(anomalies ?? []).length === 0 && <p className="text-gray-500">Aucune anomalie à vérifier. 🎉</p>}
           {(anomalies ?? []).map((a) => (

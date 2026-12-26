@@ -190,6 +190,11 @@ CORS_ALLOWED_ORIGINS = [
     'http://127.0.0.1:5173',
 ]
 
+# Monétisation — numéro D17 / Flouci / bancaire affiché au propriétaire pour
+# payer un boost (20 DT). À remplacer par le numéro réel de Homey via
+# HOMEY_PAIEMENT_NUMERO ; la valeur par défaut est un exemple.
+HOMEY_PAIEMENT_NUMERO = os.environ.get('HOMEY_PAIEMENT_NUMERO', '+216 00 000 000')
+
 # Monitoring erreurs (US10.4 — production) : actif seulement si HOMEY_SENTRY_DSN
 # est défini et que sentry-sdk est installé (requirements-prod.txt).
 SENTRY_DSN = os.environ.get('HOMEY_SENTRY_DSN')

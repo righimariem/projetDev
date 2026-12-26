@@ -1,4 +1,4 @@
-import { Check, Eye, MapPin, Pencil, ShieldCheck, Star } from 'lucide-react'
+import { Check, Crown, Eye, MapPin, Pencil, ShieldCheck, Star } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { TUNISIA_CITIES } from '../../lib'
@@ -55,6 +55,11 @@ export default function OwnerProfile() {
                 ) : (
                   <Badge tone="amber">Verification pending</Badge>
                 )}
+                {user.pro && (
+                  <Badge tone="amber">
+                    <Crown size={10} /> Pro owner
+                  </Badge>
+                )}
               </div>
             </div>
           </div>
@@ -76,6 +81,36 @@ export default function OwnerProfile() {
         </div>
 
         <div className="space-y-3">
+          <div className="card p-5">
+            <p className="text-[9.5px] font-semibold tracking-[0.13em] text-muted uppercase">
+              Plan
+            </p>
+            <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] font-medium">
+              {user.pro ? (
+                <>
+                  <Crown size={12} className="text-clay" /> Homey Pro
+                </>
+              ) : (
+                'Free plan'
+              )}
+            </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-muted">
+              {user.pro
+                ? `Unlimited listings, detailed statistics, Pro badge and priority replies${
+                    user.proUntil
+                      ? ` · until ${new Date(user.proUntil).toLocaleDateString('en-GB', {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        })}`
+                      : ''
+                  }.`
+                : 'Up to 3 listings. Go Pro for unlimited listings, detailed statistics, the Pro badge and priority replies.'}
+            </p>
+            <Link to="/owner/pro" className="btn btn-outline btn-sm mt-3">
+              {user.pro ? 'Manage Pro plan' : 'Discover Homey Pro · 49 DT / month'}
+            </Link>
+          </div>
           <div className="card p-5">
             <p className="text-[9.5px] font-semibold tracking-[0.13em] text-muted uppercase">
               Verification checklist

@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import CustomUser, ProfilLocataire, ProfilProprietaire
+from .models import AbonnementPro, CustomUser, ProfilLocataire, ProfilProprietaire
 
 
 @admin.register(CustomUser)
@@ -14,4 +14,18 @@ class CustomUserAdmin(UserAdmin):
 
 
 admin.site.register(ProfilLocataire)
-admin.site.register(ProfilProprietaire)
+
+
+@admin.register(ProfilProprietaire)
+class ProfilProprietaireAdmin(admin.ModelAdmin):
+    list_display = ('user', 'agence', 'plan', 'pro_jusqu_a', 'verifie')
+    list_filter = ('plan', 'verifie')
+    search_fields = ('user__username', 'user__email', 'agence')
+
+
+@admin.register(AbonnementPro)
+class AbonnementProAdmin(admin.ModelAdmin):
+    list_display = ('proprietaire', 'montant', 'duree_jours', 'methode', 'statut',
+                    'expire_le')
+    list_filter = ('statut', 'methode')
+    search_fields = ('proprietaire__username', 'proprietaire__email', 'reference_paiement')

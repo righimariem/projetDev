@@ -1,4 +1,4 @@
-import { ArrowLeft, Info, Search, Send, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Info, Search, Send, ShieldCheck, Users } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { cn, dateLabel, money } from '../lib'
@@ -13,9 +13,10 @@ export default function MessagesPage() {
   const sendMessage = useDemo((s) => s.sendMessage)
   const markRead = useDemo((s) => s.markConversationRead)
   const refreshConversations = useDemo((s) => s.refreshConversations)
-  const { id } = useParams()
+  const { id: routeId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
+  const id = routeId ?? new URLSearchParams(location.search).get('conversation') ?? undefined
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
@@ -26,17 +27,32 @@ export default function MessagesPage() {
       conversations
         .filter((c) => user && c.participantIds.includes(user.id))
         .map((c) => {
-          const otherId = c.participantIds.find((p) => p !== user?.id)
+          const others = c.participantIds
+            .filter((p) => p !== user?.id)
+            .map((pid) => users.find((u) => u.id === pid))
+            .filter((u): u is NonNullable<typeof u> => Boolean(u))
+          const isGroup = c.type === 'groupe' || others.length > 1
+          const title =
+            c.title ||
+            (isGroup
+              ? others.map((o) => o.name.split(' ')[0]).join(', ')
+              : others[0]?.name) ||
+            'Conversation'
           return {
             ...c,
-            other: users.find((u) => u.id === otherId),
+            others,
+            other: others[0],
+            isGroup,
+            title,
             listing: listings.find((l) => l.id === c.listingId),
           }
         })
-        .filter((c) => c.other)
+        .filter((c) => c.others.length > 0)
         .filter((c) =>
           search
-            ? `${c.other?.name} ${c.listing?.title ?? ''}`.toLowerCase().includes(search.toLowerCase())
+            ? `${c.title} ${c.listing?.title ?? ''} ${c.others.map((o) => o.name).join(' ')}`
+                .toLowerCase()
+                .includes(search.toLowerCase())
             : true,
         ),
     [conversations, users, listings, user, search],
@@ -83,7 +99,7 @@ export default function MessagesPage() {
           onClick={() => showToast('Conversations are synced with the Homey API every 15 seconds.')}
           className="btn btn-outline btn-sm"
         >
-          <Info size={12} /> Live conversations
+          <Info size={12} /> Conversations
         </button>
       </div>
 
@@ -115,7 +131,13 @@ export default function MessagesPage() {
                   )}
                 >
                   <div className="relative shrink-0">
-                    <Avatar src={c.other?.avatar} name={c.other?.name} size={38} />
+                    {c.isGroup ? (
+                      <span className="grid h-[38px] w-[38px] place-items-center rounded-full bg-forest text-white">
+                        <Users size={15} />
+                      </span>
+                    ) : (
+                      <Avatar src={c.other?.avatar} name={c.other?.name} size={38} />
+                    )}
                     {c.unread > 0 && (
                       <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-clay px-1 text-[8px] text-white">
                         {c.unread}
@@ -124,7 +146,7 @@ export default function MessagesPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <p className="truncate text-[11.5px] font-medium">{c.other?.name}</p>
+                      <p className="truncate text-[11.5px] font-medium">{c.title}</p>
                       <span className="shrink-0 text-[9px] text-muted-soft">{last?.at}</span>
                     </div>
                     {c.listing && (
@@ -149,15 +171,28 @@ export default function MessagesPage() {
                 >
                   <ArrowLeft size={14} />
                 </button>
-                <Avatar src={active.other?.avatar} name={active.other?.name} size={38} />
+                {active.isGroup ? (
+                  <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-forest text-white">
+                    <Users size={15} />
+                  </span>
+                ) : (
+                  <Avatar src={active.other?.avatar} name={active.other?.name} size={38} />
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 text-[12px] font-medium">
-                    {active.other?.name}
-                    {active.other?.verified && <ShieldCheck size={11} className="text-forest" />}
+                    <span className="truncate">{active.title}</span>
+                    {active.isGroup ? (
+                      <Badge tone="green">Group</Badge>
+                    ) : (
+                      active.other?.verified && <ShieldCheck size={11} className="text-forest" />
+                    )}
                   </p>
-                  <p className="text-[9.5px] text-muted">
-                    {active.other?.role === 'owner' ? 'Owner' : 'Tenant'} ·{' '}
-                    {active.other?.verified ? 'Verified' : 'Not verified'}
+                  <p className="truncate text-[9.5px] text-muted">
+                    {active.isGroup
+                      ? `Group chat · ${active.participantIds.length} participants`
+                      : `${active.other?.role === 'owner' ? 'Owner' : 'Tenant'} · ${
+                          active.other?.verified ? 'Verified' : 'Not verified'
+                        }`}
                   </p>
                 </div>
                 {active.listing && (
@@ -174,13 +209,16 @@ export default function MessagesPage() {
 
               <div className="border-b border-line-soft bg-[#faf8f1] px-4 py-2 text-center text-[9.5px] text-muted">
                 <Info size={10} className="mr-1 inline" /> Messages are saved to the Homey database
-                and delivered to the other participant.
+                and delivered to {active.isGroup ? 'all participants' : 'the other participant'}.
               </div>
 
               <div className="flex-1 space-y-3 overflow-y-auto px-4 py-5">
                 {active.messages.map((m) => (
                   <div key={m.id} className={cn('flex', m.from === 'me' ? 'justify-end' : 'justify-start')}>
                     <div className={cn('max-w-[78%]', m.from === 'me' && 'text-right')}>
+                      {active.isGroup && m.from !== 'me' && m.senderName && (
+                        <p className="mb-0.5 text-[8.5px] font-medium text-muted">{m.senderName}</p>
+                      )}
                       <p
                         className={cn(
                           'rounded-2xl px-3.5 py-2 text-left text-[11.5px] leading-relaxed',
@@ -202,7 +240,9 @@ export default function MessagesPage() {
                 <input
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder={`Message ${active.other?.name.split(' ')[0]}…`}
+                  placeholder={`Message ${
+                    active.isGroup ? 'everyone' : active.other?.name.split(' ')[0]
+                  }…`}
                   className="input"
                 />
                 <button

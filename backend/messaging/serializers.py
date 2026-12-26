@@ -65,13 +65,14 @@ class DemandeVisiteSerializer(serializers.ModelSerializer):
     logement_titre = serializers.CharField(source='logement.titre', read_only=True)
     logement_prix = serializers.IntegerField(source='logement.prix', read_only=True)
     proprietaire_nom = serializers.SerializerMethodField()
+    reponse_prioritaire = serializers.SerializerMethodField()
 
     class Meta:
         model = DemandeVisite
         fields = ['id', 'logement', 'logement_titre', 'logement_prix', 'locataire',
                   'locataire_nom', 'locataire_ville', 'locataire_avatar',
                   'proprietaire', 'proprietaire_nom', 'message', 'date_souhaitee',
-                  'statut', 'created_at']
+                  'statut', 'reponse_prioritaire', 'created_at']
         read_only_fields = ['locataire', 'proprietaire', 'statut', 'created_at']
 
     def get_locataire_nom(self, obj):
@@ -80,3 +81,10 @@ class DemandeVisiteSerializer(serializers.ModelSerializer):
     def get_proprietaire_nom(self, obj):
         return (f'{obj.proprietaire.first_name} {obj.proprietaire.last_name}'.strip()
                 or obj.proprietaire.username)
+
+    def get_reponse_prioritaire(self, obj):
+        """Réponse prioritaire : le propriétaire est Pro et a déjà répondu."""
+        if obj.statut == DemandeVisite.Statut.EN_ATTENTE:
+            return False
+        profil = getattr(obj.proprietaire, 'profil_proprietaire', None)
+        return bool(profil and profil.est_pro)

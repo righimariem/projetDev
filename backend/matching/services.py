@@ -51,6 +51,10 @@ class ExplicationF4:
 class Compatibilite:
     score: int
     explications: list[ExplicationF4] = field(default_factory=list)
+    # Score du moteur expert, conservé pour comparaison avec le score ML.
+    score_regles: int | None = None
+    # Score 0–100 du modèle supervisé (None si le modèle n'est pas entraîné).
+    score_ml: int | None = None
 
     @property
     def communs(self) -> list[str]:
@@ -63,6 +67,8 @@ class Compatibilite:
     def as_dict(self) -> dict:
         return {
             'score': self.score,
+            'score_regles': self.score_regles,
+            'score_ml': self.score_ml,
             'explications': [e.as_dict() for e in self.explications],
             'critères_communs': self.communs,
             'critères_divergents': self.divergents,
@@ -193,8 +199,12 @@ def compatibilite(pa, pb) -> Compatibilite:
 def suggestions_de_colocataires(profil, candidats, deja_proposes: set[int] | None = None):
     """F4 : tous les candidats compatibles triés par score décroissant.
 
-    `candidats` = iterable de (user, profil_locataire).
+    Le classement utilise le modèle supervisé de matching colocataire quand il
+    est entraîné, sinon le score expert. `candidats` = iterable de
+    (user, profil_locataire).
     """
+    from ml.services.matching import scorer_coloc
+
     deja_proposes = deja_proposes or set()
     resultats = []
     for user, p in candidats:
@@ -203,6 +213,11 @@ def suggestions_de_colocataires(profil, candidats, deja_proposes: set[int] | Non
         if p is None:
             continue
         comp = compatibilite(profil, p)
+        comp.score_regles = comp.score
+        score_ml = scorer_coloc(profil, p)
+        if score_ml is not None:
+            comp.score_ml = score_ml
+            comp.score = score_ml
         resultats.append((user, comp))
     resultats.sort(key=lambda t: -t[1].score)
     return resultats

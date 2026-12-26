@@ -15,6 +15,9 @@ export interface DemoUser {
   phone?: string
   verified?: boolean
   suspended?: boolean
+  // Abonnement Pro propriétaire (49 DT / mois)
+  pro?: boolean
+  proUntil?: string | null
 }
 
 export type ListingStatus = 'published' | 'pending' | 'rejected' | 'draft'
@@ -44,12 +47,15 @@ export interface Listing {
   amenities: string[]
   availableFrom: string
   deposit: number
+  depositMonths: number
   rating: number
   views: number
   saves: number
   interested: number
   qualityScore: number
   reference: string
+  featured?: boolean
+  boostExpiresAt?: string | null
 }
 
 export interface RoommateProfile {
@@ -72,10 +78,15 @@ export interface ChatMessage {
   from: 'me' | 'them'
   text: string
   at: string
+  senderId?: string
+  senderName?: string
 }
 
 export interface Conversation {
   id: string
+  type?: 'direct' | 'groupe'
+  title?: string
+  groupId?: string
   participantIds: string[]
   listingId?: string
   messages: ChatMessage[]

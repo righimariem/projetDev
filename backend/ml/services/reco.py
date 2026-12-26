@@ -53,11 +53,17 @@ class Recommandation:
     logement: Logement
     score: int
     explications: list[Explication] = field(default_factory=list)
+    # Score du moteur expert, conservé pour comparaison avec le score ML.
+    score_regles: int | None = None
+    # Score du modèle supervisé (None si le modèle n'est pas entraîné).
+    score_ml: int | None = None
 
     def as_dict(self) -> dict:
         return {
             'logement': self.logement,
             'score': self.score,
+            'score_regles': self.score_regles,
+            'score_ml': self.score_ml,
             'explications': [e.as_dict() for e in self.explications],
             'explications_fortes': [
                 e.raison for e in self.explications if e.satisfait and e.points > 0
@@ -67,7 +73,8 @@ class Recommandation:
 
 def _score_budget(prix: int, profil) -> tuple[int, str]:
     total = POIDS['budget']
-    bmin, bmax = profil.budget_min, profil.budget_max
+    # 0 vaut « non renseigné » : évite les comparaisons int/None.
+    bmin, bmax = profil.budget_min or None, profil.budget_max or None
     if bmin is None and bmax is None:
         return total, 'Budget non défini — annonce prise telle quelle'
     if bmax and bmin:
@@ -125,7 +132,7 @@ def _score_equipements(logement: Logement, profils_equips: set[str]) -> tuple[in
     total = POIDS['equipements']
     if not profils_equips:
         return total, 'Aucun équipement exigé'
-    possedes = {e.lower() for e in logement.equipements.values_list('nom', flat=True)}
+    possedes = {e.nom.lower() for e in logement.equipements.all()}
     voulus = {e.lower() for e in profils_equips}
     n = len(voulus & possedes)
     if n == len(voulus):
@@ -162,10 +169,49 @@ def _score_type_meuble(logement: Logement, profil) -> list[tuple[str, int, str, 
     return res
 
 
-def recommander(profil, logements=None, limit: int = 10) -> list[Recommandation]:
+def score_logement(profil, log: Logement) -> tuple[int, list[Explication]]:
+    """Score expert 0–100 d'une annonce pour un profil + explications F8.
+
+    Sert aussi d'étiquette d'apprentissage au modèle de matching.
+    """
+    voulus = {
+        mot.strip() for mot in (getattr(profil, 'equipements_desires', '') or '').split(',')
+        if mot.strip()
+    }
+    explications: list[Explication] = []
+    points = 0
+
+    p, raison = _score_budget(log.prix, profil)
+    explications.append(Explication('Budget', p, POIDS['budget'], raison))
+    points += p
+    p, raison = _score_ville(log.ville, profil)
+    explications.append(Explication('Localisation', p, POIDS['ville'], raison))
+    points += p
+    p, raison = _score_chambres(log.chambres, profil)
+    explications.append(Explication('Chambres', p, POIDS['chambres'], raison))
+    points += p
+    p, raison = _score_surface(log.surface, profil)
+    explications.append(Explication('Surface', p, POIDS['surface'], raison))
+    points += p
+    p, raison = _score_equipements(log, voulus)
+    explications.append(Explication('Équipements', p, POIDS['equipements'], raison))
+    points += p
+    p, raison = _score_dispo(log, profil)
+    explications.append(Explication('Disponibilité', p, POIDS['disponibilite'], raison))
+    points += p
+    for critere, p, raison, total in _score_type_meuble(log, profil):
+        explications.append(Explication(critere, p, total, raison))
+        points += p
+
+    return min(100, points), explications
+
+
+def recommander(profil, logements=None, limit: int = 10, use_ml: bool = True) -> list[Recommandation]:
     """F2 : top-K des logements pour le profil, avec explications F8.
 
-    Profil = ProfilLocataire (préférences F1/F3).
+    Score final = prédiction du modèle de matching supervisé quand il est
+    entraîné, sinon score expert. Les explications restent celles du moteur
+    expert (F8) : le score ML ne remplace pas la justification.
     """
     if logements is None:
         logements = (
@@ -173,43 +219,25 @@ def recommander(profil, logements=None, limit: int = 10) -> list[Recommandation]
             .filter(statut=Logement.Statut.ACTIF)
             .prefetch_related(Prefetch('equipements', queryset=Equipement.objects.all()))
         )
-
-    # Équipements souhaités par le locataire (libre texte séparé par des virgules)
-    voulus: set[str] = set()
-    raw = getattr(profil, 'equipements_desires', '') or ''
-    for mot in raw.split(','):
-        if mot.strip():
-            voulus.add(mot.strip())
+    logements = list(logements)
 
     resultats: list[Recommandation] = []
     for log in logements:
-        explications: list[Explication] = []
-        points = 0
+        points, explications = score_logement(profil, log)
+        resultats.append(Recommandation(
+            logement=log, score=points, score_regles=points, explications=explications,
+        ))
 
-        p, raison = _score_budget(log.prix, profil)
-        explications.append(Explication('Budget', p, POIDS['budget'], raison))
-        points += p
-        p, raison = _score_ville(log.ville, profil)
-        explications.append(Explication('Localisation', p, POIDS['ville'], raison))
-        points += p
-        p, raison = _score_chambres(log.chambres, profil)
-        explications.append(Explication('Chambres', p, POIDS['chambres'], raison))
-        points += p
-        p, raison = _score_surface(log.surface, profil)
-        explications.append(Explication('Surface', p, POIDS['surface'], raison))
-        points += p
-        p, raison = _score_equipements(log, voulus)
-        explications.append(Explication('Équipements', p, POIDS['equipements'], raison))
-        points += p
-        p, raison = _score_dispo(log, profil)
-        explications.append(Explication('Disponibilité', p, POIDS['disponibilite'], raison))
-        points += p
-        for critere, p, raison, total in _score_type_meuble(log, profil):
-            explications.append(Explication(critere, p, total, raison))
-            points += p
+    if use_ml and resultats:
+        from ml.services.matching import scorer_logements
 
-        resultats.append(Recommandation(logement=log, score=min(100, points),
-                                        explications=explications))
+        scores = scorer_logements(profil, logements)
+        if scores:
+            for reco in resultats:
+                score_ml = scores.get(reco.logement.id)
+                if score_ml is not None:
+                    reco.score_ml = score_ml
+                    reco.score = score_ml
 
     resultats.sort(key=lambda r: (-r.score, r.logement.prix))
     return resultats[:limit]

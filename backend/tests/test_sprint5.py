@@ -322,3 +322,70 @@ def test_notifications_isolees_entre_utilisateurs(client, django_user_model):
     assert client.get(reverse('notifications')).data['non_lues'] == 0
     assert client.patch(reverse('notification-lire', args=[notif_b.pk]), {},
                         format='json').status_code == 404
+
+
+# ---------- Binôme confirmé : conversation de groupe (moi + binôme + propriétaire) ----------
+
+def test_acceptation_proposition_convertit_conversation_en_groupe(client, django_user_model):
+    """Le binôme confirmé : la conversation directe devient un groupe avec le propriétaire."""
+    from listings.models import Logement
+    from messaging.models import DemandeVisite, Message
+
+    a = _user(django_user_model, 'a', **PROFIL_A)
+    b = _user(django_user_model, 'b', **PROFIL_B)
+    owner = django_user_model.objects.create_user(
+        username='owner_groupe', password='x', role='proprietaire')
+    logement = Logement.objects.create(
+        proprietaire=owner, type='appartement', titre='T2 groupe', ville='Ariana',
+        surface=60, chambres=2, sdb=1, prix=700, statut='actif',
+    )
+    # Le locataire a déjà une demande de visite acceptée pour cette annonce
+    DemandeVisite.objects.create(
+        logement=logement, locataire=a, proprietaire=owner,
+        message='Visite ?', statut=DemandeVisite.Statut.ACCEPTEE,
+    )
+    # Conversation directe existante entre les deux colocataires (historique)
+    conv = Conversation.objects.create(type='direct', logement=logement)
+    conv.participants.set([a, b])
+    Message.objects.create(conversation=conv, expediteur=a,
+                           contenu='On cherche ensemble ?')
+
+    client.force_authenticate(user=a)
+    prop_id = client.post(reverse('coloc-propositions'),
+                          {'destinataire_id': b.pk}, format='json').data['id']
+    client.force_authenticate(user=b)
+    resp = client.post(reverse('coloc-repondre', args=[prop_id]),
+                       {'action': 'accepter'}, format='json')
+    assert resp.status_code == status.HTTP_200_OK
+    assert resp.data['conversation_id'] == conv.pk
+
+    conv.refresh_from_db()
+    assert conv.type == 'groupe'
+    assert conv.groupe_id == resp.data['groupe_id']
+    assert set(conv.participants.values_list('pk', flat=True)) == {a.pk, b.pk, owner.pk}
+    # L'historique est conservé et le propriétaire voit le groupe
+    assert conv.messages.filter(contenu='On cherche ensemble ?').exists()
+    client.force_authenticate(user=owner)
+    convos = client.get(reverse('conversations')).data
+    assert any(c['id'] == conv.pk and c['type'] == 'groupe' for c in convos)
+    r = client.post(reverse('conversation-messages', args=[conv.pk]),
+                    {'contenu': 'Bienvenue !'}, format='json')
+    assert r.status_code == status.HTTP_201_CREATED
+    assert Notification.objects.filter(user=owner, lien=f'/messages/{conv.pk}').exists()
+
+
+def test_acceptation_proposition_sans_conversation_existante(client, django_user_model):
+    """Sans conversation ni annonce suivie : un groupe est créé avec les deux membres."""
+    a = _user(django_user_model, 'a2', **PROFIL_A)
+    b = _user(django_user_model, 'b2', **PROFIL_B)
+    client.force_authenticate(user=a)
+    prop_id = client.post(reverse('coloc-propositions'),
+                          {'destinataire_id': b.pk}, format='json').data['id']
+    client.force_authenticate(user=b)
+    resp = client.post(reverse('coloc-repondre', args=[prop_id]),
+                       {'action': 'accepter'}, format='json')
+    conv_id = resp.data['conversation_id']
+    assert conv_id
+    conv = Conversation.objects.get(pk=conv_id)
+    assert conv.type == 'groupe'
+    assert set(conv.participants.values_list('pk', flat=True)) == {a.pk, b.pk}

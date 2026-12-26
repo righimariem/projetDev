@@ -32,7 +32,12 @@ export default function ListingCard({
             loading="lazy"
           />
         </Link>
-        <div className="pointer-events-none absolute top-3 left-3 flex gap-1.5">
+        <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-1.5 pr-12">
+          {listing.featured && (
+            <Badge tone="amber">
+              <Sparkles size={9} /> Featured
+            </Badge>
+          )}
           {listing.verified && <Badge tone="outline">Verified</Badge>}
           {listing.furnished && <Badge tone="outline">Furnished</Badge>}
         </div>
@@ -97,6 +102,11 @@ export default function ListingCard({
             Details <ArrowUpRight size={11} />
           </Link>
         </div>
+        <p className="mt-1.5 text-[10px] text-muted-soft">
+          {listing.depositMonths === 0
+            ? 'No deposit'
+            : `Deposit ${listing.depositMonths} month${listing.depositMonths > 1 ? 's' : ''} · ${money(listing.deposit)}`}
+        </p>
       </div>
     </article>
   )

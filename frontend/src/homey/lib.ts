@@ -5,6 +5,14 @@ export const cn = (...parts: Array<string | false | null | undefined>) =>
 
 export const money = (n: number) => `${Math.round(n).toLocaleString('en-US')} DT`
 
+/** Montant de la caution : mois de cautionnement × loyer. */
+export const depositOf = (l: Pick<Listing, 'rent' | 'depositMonths'>) =>
+  l.depositMonths > 0 ? l.rent * l.depositMonths : 0
+
+/** Coût à l'entrée : premier loyer + caution. */
+export const moveInCost = (l: Pick<Listing, 'rent' | 'depositMonths'>) =>
+  l.rent + depositOf(l)
+
 export const dateLabel = (iso: string) =>
   new Date(iso + (iso.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('en-GB', {
     day: 'numeric',

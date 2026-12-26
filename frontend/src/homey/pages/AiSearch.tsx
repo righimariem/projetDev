@@ -1,10 +1,12 @@
-import { ArrowRight, RotateCcw, Send, Sparkles } from 'lucide-react'
+import { ArrowRight, Plus, RotateCcw, Send, Sparkles, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { backend } from '../api'
 import {
+  cn,
   criteriaChips,
   money,
+  moveInCost,
   parseQuery,
   scoreListing,
   searchListings,
@@ -36,21 +38,44 @@ export default function AiSearchPage() {
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [criteria, setCriteria] = useState<SearchCriteria | null>(null)
   const [typing, setTyping] = useState(false)
+  const [duo, setDuo] = useState(false)
+  // Un budget par colocataire : la somme s'ajoute au budget personnel.
+  const [mateBudgets, setMateBudgets] = useState<string[]>([''])
+  const [includeDeposit, setIncludeDeposit] = useState(false)
   const bottom = useRef<HTMLDivElement>(null)
   const started = useRef(false)
+  const lastAsk = useRef<{ question: string; previous: SearchCriteria | null } | null>(null)
 
-  const run = async (question: string, previous: SearchCriteria | null) => {
+  const run = async (question: string, previous: SearchCriteria | null, replaceLast = false) => {
+    lastAsk.current = { question, previous }
     setTyping(true)
     setInput('')
     const parsed = parseQuery(question)
+    const binomes = duo
+      ? mateBudgets.map((b) => Math.max(0, Number(b) || 0)).filter((b) => b > 0)
+      : []
+    const budgetBinome = binomes.reduce((sum, b) => sum + b, 0)
+    const budgetPerso = typeof parsed.budgetMax === 'number' ? parsed.budgetMax : undefined
     let merged: SearchCriteria = {
       ...(previous ?? {}),
       ...parsed,
       keywords: Array.from(new Set([...(previous?.keywords ?? []), ...parsed.keywords])),
     }
-    let matches = searchListings(listings, merged).slice(0, 3)
+    // Recherche à deux : le budget du binôme s'ajoute au budget tapé.
+    if (budgetPerso && budgetBinome) merged.budgetMax = budgetPerso + budgetBinome
+    let matches = searchListings(listings, merged)
+      .filter(({ listing }) =>
+        !includeDeposit ||
+        !merged.budgetMax ||
+        moveInCost(listing) <= merged.budgetMax,
+      )
+      .slice(0, 3)
     try {
-      const { data } = await backend.searchNatural(question)
+      const { data } = await backend.searchNatural(
+        question,
+        binomes.length ? binomes : undefined,
+        includeDeposit,
+      )
       const f = data.filtres as Record<string, unknown>
       merged = {
         ...merged,
@@ -68,10 +93,10 @@ export default function AiSearchPage() {
     }
     setCriteria(merged)
     window.setTimeout(() => {
-      setExchanges((prev) => [
-        ...prev,
-        { id: Date.now(), question, criteria: merged, matches },
-      ])
+      setExchanges((prev) => {
+        const next = { id: Date.now(), question, criteria: merged, matches }
+        return replaceLast && prev.length ? [...prev.slice(0, -1), next] : [...prev, next]
+      })
       setTyping(false)
     }, 350)
   }
@@ -95,7 +120,26 @@ export default function AiSearchPage() {
     bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [exchanges.length, typing])
 
+  // Ajouter, retirer un colocataire ou changer la caution relance la dernière
+  // recherche : le résultat affiché suit toujours les budgets saisis.
+  const budgetKey = `${duo}|${mateBudgets.join(',')}|${includeDeposit}`
+  const firstBudgetRender = useRef(true)
+  useEffect(() => {
+    if (firstBudgetRender.current) {
+      firstBudgetRender.current = false
+      return
+    }
+    const last = lastAsk.current
+    if (!last) return
+    const timer = window.setTimeout(() => {
+      void run(last.question, last.previous, true)
+    }, 450)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [budgetKey])
+
   const startOver = () => {
+    lastAsk.current = null
     setExchanges([])
     setCriteria(null)
     setLastSearch('')
@@ -128,7 +172,7 @@ export default function AiSearchPage() {
               <div>
                 <p className="text-[12.5px] font-medium">Homey assistant</p>
                 <p className="text-[9.5px] text-muted">
-                  Django NLP · {listings.length} live listings
+                  Django NLP · {listings.length} listings
                 </p>
               </div>
             </div>
@@ -243,6 +287,71 @@ export default function AiSearchPage() {
           </div>
 
           <div className="border-t border-line px-4 py-3 sm:px-6">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !duo
+                  setDuo(next)
+                  if (next && mateBudgets.length === 0) setMateBudgets([''])
+                }}
+                className={cn('chip text-[10px]', duo && 'chip-active')}
+              >
+                <Users size={9} /> With roommates
+              </button>
+              {duo &&
+                mateBudgets.map((value, index) => (
+                  <label key={index} className="flex items-center gap-1 text-[10px] text-muted">
+                    {index === 0 ? 'Their budget' : `Roommate ${index + 1}`}
+                    <input
+                      value={value}
+                      onChange={(e) =>
+                        setMateBudgets((prev) =>
+                          prev.map((v, i) =>
+                            (i === index ? e.target.value.replace(/\D/g, '') : v),
+                          ),
+                        )
+                      }
+                      placeholder="300"
+                      className="w-16 rounded-md border border-line bg-white px-2 py-1 text-[10px] outline-none"
+                    />
+                    DT
+                    {mateBudgets.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setMateBudgets((prev) => prev.filter((_, i) => i !== index))}
+                        className="text-muted-soft hover:text-rose-ink"
+                        aria-label="Remove roommate"
+                      >
+                        <X size={10} />
+                      </button>
+                    )}
+                  </label>
+                ))}
+              {duo && mateBudgets.length < 8 && (
+                <button
+                  type="button"
+                  onClick={() => setMateBudgets((prev) => [...prev, ''])}
+                  className="chip text-[10px]"
+                >
+                  <Plus size={9} /> Add roommate
+                </button>
+              )}
+              {duo && (
+                <span className="text-[9.5px] text-muted-soft">
+                  Every roommate's budget is added to your own for shared rent.
+                </span>
+              )}
+              <label className="flex items-center gap-1 text-[10px] text-muted">
+                <input
+                  type="checkbox"
+                  checked={includeDeposit}
+                  onChange={(e) => setIncludeDeposit(e.target.checked)}
+                  className="accent-[#1f4b3a]"
+                />
+                Include deposit in budget
+              </label>
+            </div>
             <div className="mb-2 flex flex-wrap gap-1.5">
               {['S+1 in Ariana, 700 DT maximum, near the metro', 'Furnished studio under 550 DT', 'Two bedrooms in La Marsa'].map(
                 (p) => (
@@ -279,7 +388,7 @@ export default function AiSearchPage() {
               </button>
             </form>
             <p className="mt-2 text-[9.5px] text-muted-soft">
-              Your sentence is sent to the Homey API, interpreted, and matched against the live
+              Your sentence is sent to the Homey API, interpreted, and matched against the
               listings database.
             </p>
           </div>

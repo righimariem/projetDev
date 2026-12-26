@@ -14,7 +14,14 @@ export interface ApiUser {
   is_suspended: boolean
   date_joined: string
   profil_locataire?: ApiPrefs | null
-  profil_proprietaire?: { agence: string; verifie: boolean } | null
+  profil_proprietaire?: {
+    agence: string
+    verifie: boolean
+    plan: 'gratuit' | 'pro'
+    pro_actif: boolean
+    pro_depuis: string | null
+    pro_jusqu_a: string | null
+  } | null
 }
 
 export interface ApiPrefs {
@@ -65,6 +72,7 @@ export interface ApiListing {
   near_metro: boolean
   quiet: boolean
   deposit: number | null
+  deposit_mois: number
   reference: string
   vues: number
   note: number
@@ -88,11 +96,98 @@ export interface ApiListing {
     avatar: string
     since: number
     verified: boolean
+    pro?: boolean
   }
   saves_count?: number
   interested_count?: number
   quality_score?: number
+  boost_actif?: boolean
+  boost_expire_le?: string | null
   created_at: string
+}
+
+export interface ApiBoost {
+  id: number
+  logement: number
+  logement_titre: string
+  logement_ville: string
+  proprietaire: number
+  proprietaire_nom: string
+  montant: number
+  duree_jours: number
+  methode: 'd17' | 'flouci' | 'virement'
+  reference_paiement: string
+  statut: 'en_attente' | 'paye' | 'refuse'
+  actif: boolean
+  created_at: string
+  paye_le: string | null
+  expire_le: string | null
+}
+
+export interface ApiBoostStatus {
+  prix: number
+  duree_jours: number
+  devise: string
+  numero_paiement: string
+  methodes: Array<[string, string]>
+  boost_actif: boolean
+  expire_le: string | null
+  demande_en_attente: ApiBoost | null
+  dernier_boost: ApiBoost | null
+}
+
+export interface ApiAbonnementPro {
+  id: number
+  proprietaire: number
+  proprietaire_nom: string
+  proprietaire_email: string
+  montant: number
+  duree_jours: number
+  methode: 'd17' | 'flouci' | 'virement'
+  reference_paiement: string
+  statut: 'en_attente' | 'paye' | 'refuse'
+  actif: boolean
+  created_at: string
+  paye_le: string | null
+  expire_le: string | null
+}
+
+export interface ApiProStatus {
+  prix: number
+  duree_jours: number
+  devise: string
+  numero_paiement: string
+  methodes: Array<[string, string]>
+  plan: 'gratuit' | 'pro'
+  pro_actif: boolean
+  pro_depuis: string | null
+  pro_jusqu_a: string | null
+  limite_gratuite: number
+  annonces_utilisees: number
+  demande_en_attente: ApiAbonnementPro | null
+  dernier_abonnement: ApiAbonnementPro | null
+}
+
+export interface ApiOwnerStats {
+  total: {
+    annonces: number
+    vues: number
+    favoris: number
+    interesses: number
+    demandes: number
+  }
+  par_annonce: Array<{
+    id: number
+    titre: string
+    ville: string
+    statut: string
+    prix: number
+    vues: number
+    favoris: number
+    interesses: number
+    demandes: number
+  }>
+  pro_jusqu_a: string | null
 }
 
 export interface ApiPaginated<T> {
@@ -130,10 +225,47 @@ export interface ApiConversation {
     ville: string
     avatar: string
   }>
+  groupe: number | null
+  titre_groupe: string | null
   logement: number | null
   messages: ApiMessage[]
   non_lus: number
   updated_at: string
+}
+
+export interface ApiProposition {
+  id: number
+  expediteur: {
+    id: number
+    username: string
+    first_name: string
+    last_name: string
+    ville: string
+    bio: string
+    avatar: string
+  }
+  destinataire: {
+    id: number
+    username: string
+    first_name: string
+    last_name: string
+    ville: string
+    bio: string
+    avatar: string
+  }
+  score: number
+  explications: Array<{
+    critere: string
+    points: number
+    points_max: number
+    satisfait: boolean
+    raison: string
+  }>
+  statut: 'en_attente' | 'acceptee' | 'refusee'
+  groupe_id: number | null
+  conversation_id: number | null
+  created_at: string
+  repondu_at: string | null
 }
 
 export interface ApiRequest {
@@ -250,6 +382,28 @@ export const backend = {
   listing: (id: string) => api.get<ApiListing>(`/logements/${id}/`),
   createListing: (payload: Record<string, unknown>, draft = false) =>
     api.post<ApiListing>('/logements/', { ...payload, statut: draft ? 'brouillon' : 'en_attente' }),
+  // Monétisation — boost payant d'une annonce (20 DT, 7 jours)
+  boostStatus: (id: string) => api.get<ApiBoostStatus>(`/logements/${id}/boost/`),
+  requestBoost: (id: string, payload: { methode: string; reference_paiement: string }) =>
+    api.post<ApiBoost>(`/logements/${id}/boost/`, payload),
+  adminBoosts: () =>
+    api.get<{ boosts: ApiBoost[]; stats: { revenus: number; actifs: number; en_attente: number } }>(
+      '/admin/boosts/',
+    ),
+  decideBoost: (id: number, action: 'valider' | 'refuser') =>
+    api.post<ApiBoost>(`/admin/boosts/${id}/decision/`, { action }),
+  // Monétisation — abonnement Pro propriétaire (49 DT / mois)
+  proStatus: () => api.get<ApiProStatus>('/me/abonnement-pro/'),
+  requestPro: (payload: { methode: string; reference_paiement: string }) =>
+    api.post<ApiAbonnementPro>('/me/abonnement-pro/', payload),
+  ownerStats: () => api.get<ApiOwnerStats>('/me/statistiques/'),
+  adminPro: () =>
+    api.get<{
+      abonnements: ApiAbonnementPro[]
+      stats: { revenus: number; actifs: number; en_attente: number }
+    }>('/admin/abonnements-pro/'),
+  decidePro: (id: number, action: 'valider' | 'refuser') =>
+    api.post<ApiAbonnementPro>(`/admin/abonnements-pro/${id}/decision/`, { action }),
   updateListing: (id: string, payload: Record<string, unknown>) =>
     api.patch<ApiListing>(`/logements/${id}/`, payload),
   deleteListing: (id: string) => api.delete(`/logements/${id}/`),
@@ -290,15 +444,30 @@ export const backend = {
   publicProfiles: () => api.get<{ count: number; profils: ApiPublicProfile[] }>('/colocation/profils/'),
   proposeMatch: (destinataire_id: number, message?: string) =>
     api.post('/colocation/propositions/', { destinataire_id, message }),
+  propositions: () => api.get<ApiProposition[]>('/colocation/propositions/'),
+  respondProposal: (id: number, action: 'accepter' | 'refuser') =>
+    api.post<ApiProposition>(`/colocation/propositions/${id}/repondre/`, { action }),
 
-  searchNatural: (q: string) =>
-    api.get<{
+  searchNatural: (q: string, budgetBinomes?: number[], inclureCaution = false) => {
+    const budgets = (budgetBinomes ?? []).filter((b) => b > 0)
+    return api.get<{
       requete: string
       criteres: Array<{ critere?: string; explication?: string; raison?: string } | string>
       filtres: Record<string, unknown>
+      budget_total: number | null
+      budget_binome: number | null
+      budget_binomes: number[] | null
+      caution_incluse: boolean
       count: number
       resultats: ApiListing[]
-    }>('/search-natural/', { params: { q } }),
+    }>('/search-natural/', {
+      params: {
+        q,
+        ...(budgets.length ? { budget_binome: budgets.join(',') } : {}),
+        ...(inclureCaution ? { inclure_caution: 1 } : {}),
+      },
+    })
+  },
 
   estimate: (payload: Record<string, unknown>) =>
     api.post<{

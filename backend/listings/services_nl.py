@@ -9,20 +9,43 @@ son explication pour que l'utilisateur voie comment sa phrase a été comprise.
 """
 from __future__ import annotations
 
+import difflib
 import re
 import unicodedata
 
 # --- Lexiques ---------------------------------------------------------------
 
-# Les 24 gouvernorats + villes du Grand Tunis présentes dans les annonces.
+# Villes réellement utilisées dans les annonces (valeurs du champ `ville`) :
+# filtrer sur une ville absente de la base ne renverrait jamais rien.
 VILLES = [
-    'Tunis', 'Ariana', 'La Marsa', 'Marsa', 'Sfax', 'Sousse', 'Monastir',
-    'Bizerte', 'Gabès', 'Nabeul', 'Djerba', 'Ben Arous', 'La Goulette',
-    'Ennasr', 'Mégrine', 'Rades', 'Hammamet', 'Kairouan', 'Gafsa',
-    'Gammarth', 'Sidi Bou Said', 'Carthage', 'Manouba', 'Mahdia',
-    'Kasserine', 'Sidi Bouzid', 'Médenine', 'Tataouine', 'Tozeur',
-    'Kébili', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Zaghouan',
+    'Tunis', 'Ariana', 'La Marsa', 'Sfax', 'Sousse', 'Monastir',
+    'Bizerte', 'Gabès', 'Nabeul', 'Djerba', 'Ben Arous', 'Gammarth',
+    'Manouba', 'Sidi Bou Said',
 ]
+
+# Formes écrites dans les phrases (sans accent, minuscules) → ville canonique.
+# « marsa » seul doit pointer vers « La Marsa », la valeur stockée en base.
+ALIAS_VILLES = {
+    'tunis': 'Tunis', 'ariana': 'Ariana',
+    'la marsa': 'La Marsa', 'marsa': 'La Marsa', 'marssa': 'La Marsa',
+    'la marssa': 'La Marsa', 'el marsa': 'La Marsa',
+    'sfax': 'Sfax', 'sousse': 'Sousse', 'monastir': 'Monastir',
+    'bizerte': 'Bizerte', 'gabes': 'Gabès', 'nabeul': 'Nabeul',
+    'djerba': 'Djerba', 'jerba': 'Djerba', 'houmt souk': 'Djerba',
+    'ben arous': 'Ben Arous', 'benarous': 'Ben Arous',
+    'gammarth': 'Gammarth', 'manouba': 'Manouba',
+    'sidi bou said': 'Sidi Bou Said',
+    # Quartiers du Grand Tunis : mêmes correspondances que l'interface.
+    'ennasr': 'Ariana', 'menzah': 'Ariana', 'bardo': 'Tunis',
+}
+
+# Quartiers → valeur du champ `quartier` (filtre icontains).
+QUARTIERS = {
+    'carthage': 'Carthage', 'la goulette': 'La Goulette', 'goulette': 'La Goulette',
+    'marsa plage': 'Marsa Plage', 'centre urbain nord': 'Centre Urbain Nord',
+    'les berges du lac': 'Lac', 'lac 1': 'lac 1', 'lac 2': 'lac 2',
+    'lac 3': 'lac 3',
+}
 
 # synonyme → nom d'équipement tel que stocké en base
 EQUIPEMENTS = {
@@ -57,6 +80,68 @@ def _contient(texte: str, *mots: str) -> bool:
     return re.search(r'\b(?:' + '|'.join(re.escape(m) for m in mots) + r')\b', texte) is not None
 
 
+def _mot_entier(texte: str, expression: str) -> bool:
+    """Expression entière, sans être collée à une autre lettre/chiffre."""
+    return re.search(
+        r'(?<![a-z0-9])' + re.escape(expression) + r'(?![a-z0-9])', texte
+    ) is not None
+
+
+def _trouver_ville(texte: str) -> tuple[str | None, str | None]:
+    """Ville de la phrase : alias exact, puis tolérance aux fautes de frappe.
+
+    Sans cette tolérance, « marssa » n'était reconnu comme aucune ville : la
+    recherche perdait son filtre géographique et renvoyait des annonces
+    d'Ariana (les plus récentes), d'où une réponse fausse.
+    """
+    for alias in sorted(ALIAS_VILLES, key=len, reverse=True):
+        if _mot_entier(texte, alias):
+            return ALIAS_VILLES[alias], alias
+    for mot in re.findall(r'[a-z]{5,}', texte):
+        proches = difflib.get_close_matches(mot, list(ALIAS_VILLES), n=1, cutoff=0.87)
+        if proches:
+            return ALIAS_VILLES[proches[0]], mot
+    return None, None
+
+
+def _trouver_quartier(texte: str) -> tuple[str | None, str | None]:
+    """Quartier cité (« Ennasr », « Lac 2 »…) → valeur du filtre `quartier`."""
+    for alias in sorted(QUARTIERS, key=len, reverse=True):
+        if _mot_entier(texte, alias):
+            return QUARTIERS[alias], alias
+    m = re.search(r'\blac\s*(\d)\b', texte)
+    if m:
+        return f'lac {m.group(1)}', m.group(0)
+    return None, None
+
+
+# Mots capitalisés qui suivent « à » sans être des villes (faux positifs).
+_MOTS_NON_VILLES = {
+    'un', 'une', 'des', 'les', 'mon', 'ma', 'mes', 'son', 'sa', 'ses',
+    'budget', 'dt', 'dinars', 'mois', 'chambres', 'pieces', 'surface',
+    'partir', 'proximite', 'cote', 'louer', 'vendre', 'deux', 'trois',
+}
+
+
+def _ville_inconnue(brut: str) -> str | None:
+    """Ville nommée mais absente de la base (« à Zarzis »).
+
+    On garde le filtre plutôt que de l'ignorer : sans filtre, la recherche
+    afficherait des annonces d'autres villes comme si elles correspondaient.
+    """
+    m = re.search(
+        r"\b[àÀaA]\s+(?:(?:la|le|les|el)\s+)?"
+        r"([A-ZÀ-ÖØ-Þ][\wÀ-ÿ'’-]{2,})",
+        brut,
+    )
+    if not m:
+        return None
+    candidat = m.group(1).strip("'’- ")
+    if _sans_accents(candidat) in _MOTS_NON_VILLES:
+        return None
+    return candidat
+
+
 # --- Extraction -------------------------------------------------------------
 
 def extraire_criteres(question: str) -> dict:
@@ -73,12 +158,20 @@ def extraire_criteres(question: str) -> dict:
         filtres.setdefault(critere, valeur)
         explications.append({'critere': critere, 'valeur': valeur, 'source': source})
 
-    # Ville — match sur la phrase entière, sans accent ni casse
-    texte_sans_accents_complet = _sans_accents(brut)
-    for ville in sorted(VILLES, key=len, reverse=True):
-        if _sans_accents(ville) in texte_sans_accents_complet:
-            ajouter('ville', ville, f'« {ville} » identifiée comme ville')
-            break
+    # Ville — alias exact puis tolérance aux fautes (« marssa » → La Marsa)
+    ville, forme_ville = _trouver_ville(texte)
+    if ville:
+        ajouter('ville', ville, f'« {forme_ville} » identifiée comme {ville}')
+    else:
+        quartier, forme_quartier = _trouver_quartier(texte)
+        if quartier:
+            ajouter('quartier', quartier,
+                    f'« {forme_quartier} » identifié comme quartier')
+        else:
+            inconnue = _ville_inconnue(brut)
+            if inconnue:
+                ajouter('ville', inconnue,
+                        f'« {inconnue} » : aucune annonce Homey dans cette ville')
 
     # Type de logement
     for mot, valeur in TYPES.items():

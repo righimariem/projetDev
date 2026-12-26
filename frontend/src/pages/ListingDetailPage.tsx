@@ -186,7 +186,7 @@ export default function ListingDetailPage() {
 
       {user && user.role === 'locataire' && (
         <section className="bg-sky-50 rounded-xl border border-sky-200 p-5 text-sm text-sky-900">
-          💡 Bientôt : contactez le propriétaire par chat et recevez des recommandations expliquées (F2/F8).
+          💡 Bientôt : contactez le propriétaire par chat et recevez des recommandations expliquées.
         </section>
       )}
 

@@ -30,6 +30,17 @@ pytestmark = pytest.mark.django_db
         'studio non meuble près du lac 2',
         {'type': 'chambre', 'meuble': False, 'quartier': 'lac 2'},
     ),
+    # Faute de frappe sur la ville : « marssa » doit rester La Marsa
+    (
+        'appartement à la marssa moins de 900 dt',
+        {'ville': 'La Marsa', 'type': 'appartement', 'prix_max': 900},
+    ),
+    # « marsa » seul désigne La Marsa (valeur réellement stockée en base)
+    ('un studio a marsa', {'ville': 'La Marsa', 'type': 'chambre'}),
+    # Ville absente de la base : on filtre quand même (0 résultat, pas Ariana)
+    ('appartement à Zarzis', {'ville': 'Zarzis', 'type': 'appartement'}),
+    # Quartier du Grand Tunis seul → rattaché à sa ville, jamais « toutes les villes »
+    ('appartement meublé à Ennasr', {'ville': 'Ariana', 'meuble': True}),
 ])
 def test_extraction_critères(phrase, attendu):
     """US6.1 : chaque phrase type produit exactement les filtres F1 attendus."""
@@ -100,6 +111,49 @@ def test_endpoint_search_natural_filtre_vraiment(client):
     titres = [item['titre'] for item in r.json()['resultats']]
     assert 'App Ariana clim' in titres
     assert 'Maison Sfax' not in titres
+
+
+def test_recherche_ville_faute_de_frappe(client, django_user_model):
+    """« la marssa » filtre sur La Marsa : plus aucune annonce d'Ariana."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='nl_typo', password='x', email='typo@tn.tn',
+        role='proprietaire', first_name='Sami',
+    )
+    for ville, titre in [('La Marsa', 'App La Marsa'), ('Ariana', 'App Ariana')]:
+        Logement.objects.create(
+            proprietaire=proprio, type='appartement', titre=titre,
+            ville=ville, surface=70, chambres=2, sdb=1, prix=850,
+            meuble=True, statut='actif',
+        )
+
+    r = client.get('/api/v1/search-natural/', {'q': 'appartement à la marssa'})
+    assert r.status_code == 200
+    data = r.json()
+    assert data['filtres']['ville'] == 'La Marsa'
+    titres = [item['titre'] for item in data['resultats']]
+    assert 'App La Marsa' in titres
+    assert 'App Ariana' not in titres
+
+
+def test_recherche_ville_absente_ne_renvoie_rien(client, django_user_model):
+    """Une ville hors base ne doit pas se transformer en « toutes les villes »."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='nl_hors', password='x', email='hors@tn.tn',
+        role='proprietaire', first_name='Leila',
+    )
+    Logement.objects.create(
+        proprietaire=proprio, type='appartement', titre='App Ariana hors',
+        ville='Ariana', surface=70, chambres=2, sdb=1, prix=850,
+        meuble=True, statut='actif',
+    )
+    r = client.get('/api/v1/search-natural/', {'q': 'appartement à Zarzis'})
+    assert r.status_code == 200
+    assert r.json()['filtres']['ville'] == 'Zarzis'
+    assert r.json()['resultats'] == []
 
 
 # ---------- US5.1 — description assistée ----------
@@ -327,3 +381,228 @@ def test_bonus_comportemental_dans_reco(client, django_user_model):
     assert any(e['critere'] == 'Comportement' for e in sfax['explications'])
     assert all(e['critere'] != 'Comportement' for e in ariana['explications'])
     assert sfax['score'] >= ariana['score']
+
+
+def test_endpoint_search_natural_budget_binome(client, django_user_model):
+    """Recherche à deux : le budget du binôme s'ajoute au budget saisi (400 + 300)."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='nl_duo', password='x', email='duo@tn.tn',
+        role='proprietaire', first_name='Ines',
+    )
+    for titre, prix in [('App duo 650', 650), ('App duo 900', 900)]:
+        Logement.objects.create(
+            proprietaire=proprio, type='appartement', titre=titre,
+            ville='Ariana', surface=70, chambres=2, sdb=1, prix=prix,
+            meuble=True, statut='actif',
+        )
+
+    q = 'appartement à Ariana budget 400 dt'
+    seul = client.get('/api/v1/search-natural/', {'q': q}).json()
+    assert 'App duo 650' not in [r['titre'] for r in seul['resultats']]
+    assert seul['budget_total'] is None
+
+    duo = client.get('/api/v1/search-natural/', {'q': q, 'budget_binome': 300}).json()
+    assert duo['filtres']['prix_max'] == 700
+    assert duo['budget_total'] == 700
+    titres = [r['titre'] for r in duo['resultats']]
+    assert 'App duo 650' in titres
+    assert 'App duo 900' not in titres
+    assert any('Budget binôme' in c['source'] for c in duo['criteres'])
+
+
+def test_endpoint_search_natural_budget_plusieurs_binomes(client, django_user_model):
+    """Recherche à plusieurs : chaque budget de colocataire s'ajoute au budget saisi."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='nl_trio', password='x', email='trio@tn.tn',
+        role='proprietaire', first_name='Sami',
+    )
+    for titre, prix in [('App trio 800', 800), ('App trio 1000', 1000)]:
+        Logement.objects.create(
+            proprietaire=proprio, type='appartement', titre=titre,
+            ville='Ariana', surface=70, chambres=2, sdb=1, prix=prix,
+            meuble=True, statut='actif',
+        )
+
+    q = 'appartement à Ariana budget 400 dt'
+    trio = client.get('/api/v1/search-natural/', {
+        'q': q, 'budget_binome': '300,100',
+    }).json()
+    assert trio['filtres']['prix_max'] == 800
+    assert trio['budget_total'] == 800
+    assert trio['budget_binome'] == 400
+    assert trio['budget_binomes'] == [300, 100]
+    titres = [r['titre'] for r in trio['resultats']]
+    assert 'App trio 800' in titres
+    assert 'App trio 1000' not in titres
+    assert any(
+        '400 DT + 300 DT + 100 DT = 800 DT' in c.get('source', '')
+        for c in trio['criteres']
+    )
+
+
+def test_endpoint_search_natural_budget_avec_caution(client, django_user_model):
+    """Le cautionnement (mois de loyer) est pris en compte dans le budget."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='nl_caution', password='x', email='caution@tn.tn',
+        role='proprietaire', first_name='Nour',
+    )
+    Logement.objects.create(
+        proprietaire=proprio, type='appartement', titre='App caution 2 mois',
+        ville='Ariana', surface=70, chambres=2, sdb=1, prix=500,
+        deposit=1000, deposit_mois=2, meuble=True, statut='actif',
+    )
+    Logement.objects.create(
+        proprietaire=proprio, type='appartement', titre='App caution 1 mois',
+        ville='Ariana', surface=70, chambres=2, sdb=1, prix=300,
+        deposit=300, deposit_mois=1, meuble=True, statut='actif',
+    )
+
+    q = 'appartement à Ariana budget 700 dt'
+    sans = client.get('/api/v1/search-natural/', {'q': q}).json()
+    titres_sans = [r['titre'] for r in sans['resultats']]
+    assert 'App caution 2 mois' in titres_sans
+    assert 'App caution 1 mois' in titres_sans
+    assert sans['caution_incluse'] is False
+
+    avec = client.get('/api/v1/search-natural/', {
+        'q': q, 'inclure_caution': '1',
+    }).json()
+    titres_avec = [r['titre'] for r in avec['resultats']]
+    assert 'App caution 2 mois' not in titres_avec  # 500 + 1000 = 1500 > 700
+    assert 'App caution 1 mois' in titres_avec  # 300 + 300 = 600 <= 700
+    assert avec['caution_incluse'] is True
+    assert any(
+        'Cautionnement compris' in c.get('source', '') for c in avec['criteres']
+    )
+
+
+def test_creation_annonce_cautionnement_en_mois(client, django_user_model):
+    """Le cautionnement en mois calcule le dépôt et refuse plus de 12 mois."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='prop_caution', password='x', email='prop_caution@tn.tn',
+        role='proprietaire', first_name='Leila',
+    )
+    client.force_authenticate(proprio)
+    r = client.post('/api/v1/logements/', {
+        'type': 'appartement', 'titre': 'App caution 2 mois', 'ville': 'Ariana',
+        'surface': 80, 'chambres': 2, 'sdb': 1, 'prix': 600,
+        'deposit_mois': 2,
+    }, format='json')
+    assert r.status_code == 201, r.content
+    logement = Logement.objects.get(titre='App caution 2 mois')
+    assert logement.deposit_mois == 2
+    assert logement.deposit == 1200  # 600 DT × 2 mois
+    assert r.json()['deposit_mois'] == 2
+
+    bad = client.post('/api/v1/logements/', {
+        'type': 'appartement', 'titre': 'App caution trop', 'ville': 'Ariana',
+        'surface': 80, 'chambres': 2, 'sdb': 1, 'prix': 600,
+        'deposit_mois': 13,
+    }, format='json')
+    assert bad.status_code == 400
+    assert 'deposit_mois' in bad.json()
+
+
+def test_endpoint_logements_filtre_caution(client, django_user_model):
+    """GET /logements/?prix_max=… : avec ou sans caution dans le budget."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='filtre_caution', password='x', email='filtre_caution@tn.tn',
+        role='proprietaire', first_name='Sonia',
+    )
+    Logement.objects.create(
+        proprietaire=proprio, type='appartement', titre='App 2 mois',
+        ville='Ariana', surface=70, chambres=2, sdb=1, prix=500,
+        deposit=1000, deposit_mois=2, statut='actif',
+    )
+    Logement.objects.create(
+        proprietaire=proprio, type='appartement', titre='App 1 mois',
+        ville='Ariana', surface=70, chambres=2, sdb=1, prix=300,
+        deposit=300, deposit_mois=1, statut='actif',
+    )
+    Logement.objects.create(
+        proprietaire=proprio, type='appartement', titre='App sans caution',
+        ville='Ariana', surface=70, chambres=2, sdb=1, prix=400,
+        deposit=0, deposit_mois=0, statut='actif',
+    )
+
+    def titres(params):
+        r = client.get('/api/v1/logements/', params)
+        assert r.status_code == 200, r.content
+        return {item['titre'] for item in r.json()['results']}
+
+    sans = titres({'prix_max': 700})
+    assert sans == {'App 2 mois', 'App 1 mois', 'App sans caution'}
+
+    with_caution = titres({'prix_max': 700, 'inclure_caution': '1'})
+    assert with_caution == {'App 1 mois', 'App sans caution'}
+
+
+def test_mise_a_jour_prix_recalcule_caution(client, django_user_model):
+    """Changer le loyer garde la caution juste (mois × loyer)."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='maj_caution', password='x', email='maj_caution@tn.tn',
+        role='proprietaire', first_name='Karim',
+    )
+    client.force_authenticate(proprio)
+    r = client.post('/api/v1/logements/', {
+        'type': 'appartement', 'titre': 'App maj caution', 'ville': 'Ariana',
+        'surface': 80, 'chambres': 2, 'sdb': 1, 'prix': 600,
+        'deposit_mois': 2,
+    }, format='json')
+    assert r.status_code == 201, r.content
+    logement = Logement.objects.get(titre='App maj caution')
+    assert logement.deposit == 1200
+
+    r = client.patch(f'/api/v1/logements/{logement.id}/', {'prix': 800}, format='json')
+    assert r.status_code == 200, r.content
+    logement.refresh_from_db()
+    assert logement.deposit_mois == 2
+    assert logement.deposit == 1600
+
+    r = client.patch(f'/api/v1/logements/{logement.id}/', {'deposit_mois': 0}, format='json')
+    assert r.status_code == 200, r.content
+    logement.refresh_from_db()
+    assert logement.deposit == 0
+
+
+def test_endpoint_search_natural_binome_sans_budget_personnel(client, django_user_model):
+    """Budget de colocataires sans budget personnel : leur somme sert de plafond."""
+    from listings.models import Logement
+
+    proprio = django_user_model.objects.create_user(
+        username='nl_binome_seul', password='x', email='nl_binome_seul@tn.tn',
+        role='proprietaire', first_name='Rania',
+    )
+    for titre, prix in [('App binome 450', 450), ('App binome 600', 600)]:
+        Logement.objects.create(
+            proprietaire=proprio, type='appartement', titre=titre,
+            ville='Ariana', surface=70, chambres=2, sdb=1, prix=prix,
+            deposit=prix, deposit_mois=1, statut='actif',
+        )
+
+    data = client.get('/api/v1/search-natural/', {
+        'q': 'appartement à Ariana',
+        'budget_binome': '300,200',
+    }).json()
+    assert data['filtres']['prix_max'] == 500
+    assert data['budget_total'] == 500
+    assert data['budget_binome'] == 500
+    titres = [r['titre'] for r in data['resultats']]
+    assert 'App binome 450' in titres
+    assert 'App binome 600' not in titres
+    assert any(
+        '300 DT + 200 DT = 500 DT' in c.get('source', '')
+        for c in data['criteres']
+    )

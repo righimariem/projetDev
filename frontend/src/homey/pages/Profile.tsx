@@ -210,7 +210,7 @@ export default function ProfilePage() {
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[10px] text-muted-soft">
-              These preferences are saved to your account and used by the live scoring engine.
+              These preferences are saved to your account and used by the scoring engine.
             </p>
             <button
               onClick={() => showToast('Preferences saved. Your matches are updated.')}

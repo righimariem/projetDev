@@ -1,7 +1,14 @@
 import { create } from 'zustand'
 import { useAuthStore } from '../store/auth'
 import { backend, media } from './api'
-import type { ApiListing, ApiNotification, ApiPrefs, ApiSuggestion, ApiUser } from './api'
+import type {
+  ApiConversation,
+  ApiListing,
+  ApiNotification,
+  ApiPrefs,
+  ApiSuggestion,
+  ApiUser,
+} from './api'
 import type {
   AiAlert,
   AlertStatus,
@@ -62,6 +69,8 @@ const mapUser = (u: ApiUser): DemoUser => ({
   phone: u.telephone,
   verified: u.role === 'proprietaire' ? Boolean(u.profil_proprietaire?.verifie) : !u.is_suspended,
   suspended: u.is_suspended,
+  pro: Boolean(u.profil_proprietaire?.pro_actif),
+  proUntil: u.profil_proprietaire?.pro_jusqu_a ?? null,
 })
 
 const mapOwner = (owner: NonNullable<ApiListing['proprietaire_detail']>): DemoUser => ({
@@ -76,6 +85,7 @@ const mapOwner = (owner: NonNullable<ApiListing['proprietaire_detail']>): DemoUs
   bio: owner.bio,
   phone: owner.telephone,
   verified: owner.verified,
+  pro: Boolean(owner.pro),
 })
 
 const layoutOf = (l: ApiListing) =>
@@ -136,13 +146,18 @@ export const mapApiListing = (l: ApiListing): Listing => {
     description: l.description,
     amenities: (l.equipements ?? []).map(amenityLabel),
     availableFrom: l.disponible_de ?? '',
-    deposit: l.deposit ?? l.prix,
+    // La caution affichée et filtrée suit toujours le nombre de mois choisi
+    // (un ancien montant stocké ne doit pas fausser le budget).
+    deposit: l.deposit_mois > 0 ? l.prix * l.deposit_mois : 0,
+    depositMonths: l.deposit_mois ?? 1,
     rating: l.note || 0,
     views: l.vues ?? 0,
     saves: l.saves_count ?? 0,
     interested: l.interested_count ?? 0,
     qualityScore: l.quality_score ?? 0,
     reference: l.reference || `HOM-${l.id}`,
+    featured: Boolean(l.boost_actif),
+    boostExpiresAt: l.boost_expire_le ?? null,
   }
 }
 
@@ -218,6 +233,24 @@ const prefsPayload = (patch: Partial<SearchPrefs>): Partial<ApiPrefs> => {
   if (patch.quiet !== undefined) payload.calme = patch.quiet
   return payload
 }
+
+const mapConversation = (c: ApiConversation, meId: number | null): Conversation => ({
+  id: String(c.id),
+  type: c.type === 'groupe' ? 'groupe' : 'direct',
+  title: c.titre_groupe ?? undefined,
+  groupId: c.groupe ? String(c.groupe) : undefined,
+  participantIds: c.participants.map((p) => String(p.id)),
+  listingId: c.logement ? String(c.logement) : undefined,
+  unread: c.non_lus,
+  messages: (c.messages ?? []).map((m) => ({
+    id: String(m.id),
+    from: meId !== null && m.expediteur.id === meId ? ('me' as const) : ('them' as const),
+    text: m.contenu,
+    at: timeAgo(m.created_at),
+    senderId: String(m.expediteur.id),
+    senderName: fullName(m.expediteur),
+  })),
+})
 
 const mapSuggestion = (s: ApiSuggestion): RoommateProfile => ({
   userId: String(s.profil.id),
@@ -432,18 +465,9 @@ export const useDemo = create<AppState>()((set, get) => ({
       }
     }
 
-    const conversations: Conversation[] = (convRes?.data ?? []).map((c) => ({
-      id: String(c.id),
-      participantIds: c.participants.map((p) => String(p.id)),
-      listingId: c.logement ? String(c.logement) : undefined,
-      unread: c.non_lus,
-      messages: (c.messages ?? []).map((m) => ({
-        id: String(m.id),
-        from: me && m.expediteur.id === me.id ? ('me' as const) : ('them' as const),
-        text: m.contenu,
-        at: timeAgo(m.created_at),
-      })),
-    }))
+    const conversations: Conversation[] = (convRes?.data ?? []).map((c) =>
+      mapConversation(c, me ? me.id : null),
+    )
 
     const notifications: DemoNotification[] = (notifRes?.data.notifications ?? []).map(
       (n: ApiNotification) => ({
@@ -557,21 +581,32 @@ export const useDemo = create<AppState>()((set, get) => ({
   },
 
   refreshConversations: async () => {
-    if (!get().currentUserId) return
+    const currentId = get().currentUserId
+    if (!currentId) return
     const { data } = await backend.conversations()
+    // Ajoute les nouveaux participants (ex. propriétaire d'une conversation
+    // de groupe) pour que leur nom et leur avatar s'affichent.
+    const users = get().users.slice()
+    data.forEach((c) =>
+      c.participants.forEach((p) => {
+        if (users.some((u) => u.id === String(p.id))) return
+        users.push({
+          id: String(p.id),
+          name: fullName(p),
+          email: '',
+          password: '',
+          role: roleOf(p.role),
+          avatar: p.avatar || '',
+          city: p.ville,
+          since: 2026,
+          bio: '',
+          verified: true,
+        })
+      }),
+    )
     set({
-      conversations: data.map((c) => ({
-        id: String(c.id),
-        participantIds: c.participants.map((p) => String(p.id)),
-        listingId: c.logement ? String(c.logement) : undefined,
-        unread: c.non_lus,
-        messages: (c.messages ?? []).map((m) => ({
-          id: String(m.id),
-          from: m.expediteur.id === Number(get().currentUserId) ? ('me' as const) : ('them' as const),
-          text: m.contenu,
-          at: timeAgo(m.created_at),
-        })),
-      })),
+      users,
+      conversations: data.map((c) => mapConversation(c, Number(currentId))),
     })
   },
 
@@ -756,7 +791,8 @@ export const useDemo = create<AppState>()((set, get) => ({
       meuble: input.furnished ?? false,
       near_metro: input.nearMetro ?? false,
       quiet: input.quiet ?? true,
-      deposit: input.deposit ?? input.rent,
+      deposit: input.deposit ?? input.rent * (input.depositMonths ?? 1),
+      deposit_mois: input.depositMonths ?? 1,
       reference: input.reference ?? '',
       etat: 'bon',
       disponible_de: input.availableFrom || null,
@@ -787,6 +823,7 @@ export const useDemo = create<AppState>()((set, get) => ({
     if (patch.nearMetro !== undefined) payload.near_metro = patch.nearMetro
     if (patch.quiet !== undefined) payload.quiet = patch.quiet
     if (patch.deposit !== undefined) payload.deposit = patch.deposit
+    if (patch.depositMonths !== undefined) payload.deposit_mois = patch.depositMonths
     if (patch.availableFrom) payload.disponible_de = patch.availableFrom
     if (patch.type !== undefined) payload.type = toApiType(patch.type)
     if (patch.amenities) {

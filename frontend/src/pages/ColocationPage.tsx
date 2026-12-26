@@ -202,7 +202,7 @@ export default function ColocationPage() {
 
       {/* ---------- F3 : préférences ---------- */}
       <section className="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
-        <h2 className="font-semibold">Mes critères de colocation (F3)</h2>
+        <h2 className="font-semibold">Mes critères de colocation</h2>
         {prefsQuery.isError && (
           <p className="text-sm text-amber-700 bg-amber-50 rounded-lg p-3">
             La colocation est réservée aux comptes locataires.
@@ -363,7 +363,7 @@ export default function ColocationPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <p className="text-sm text-gray-500">
-              {suggestions.data?.count ?? 0} profil(s) compatible(s) — score expliqué critère par critère (F4/F8)
+              {suggestions.data?.count ?? 0} profil(s) compatible(s) — score expliqué critère par critère
             </p>
             <button
               onClick={() => creerGroupe.mutate()}
@@ -494,7 +494,7 @@ export default function ColocationPage() {
                     {recosGroupe.data.profil_groupe.ville !== 'Indifférente'
                       ? ` · ${recosGroupe.data.profil_groupe.ville}`
                       : ''}
-                    ) — F5 croise les besoins de tous les membres.
+                    ) — les besoins de tous les membres sont croisés.
                   </p>
                   {recosGroupe.data.resultats.length === 0 && (
                     <p className="text-gray-500 text-sm">Aucune annonce active pour le moment.</p>

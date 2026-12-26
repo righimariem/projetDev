@@ -48,7 +48,6 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center justify-between text-[10px] text-white/50">
             <span>© 2026 Homey</span>
-            {/* <span>Live platform</span> */}
           </div>
         </div>
       </div>

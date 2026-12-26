@@ -2,22 +2,32 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Crown,
   ImagePlus,
   Info,
   Plus,
   Sparkles,
+  TriangleAlert,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { backend } from '../../api'
 import { amenityOptions } from '../../data'
 import { cn, money, TUNISIA_CITIES } from '../../lib'
-import { useDemo } from '../../store'
+import { useCurrentUser, useDemo } from '../../store'
 import type { Listing, ListingType } from '../../types'
 import { Badge, Field, showToast, Switch } from '../../ui'
 
 const steps = ['General information', 'Photos & amenities', 'Practical details', 'Description']
+const API_TYPE: Record<string, string> = {
+  Apartment: 'appartement',
+  Studio: 'studio',
+  Villa: 'maison',
+  House: 'maison',
+  Room: 'chambre',
+}
 const demoPhotos = [
   '/photos/living-1.jpg',
   '/photos/living-2.jpg',
@@ -59,6 +69,11 @@ export default function AddProperty() {
   const navigate = useNavigate()
   const existing = listings.find((l) => l.id === id)
   const editing = Boolean(existing)
+  const user = useCurrentUser()
+  // Limite du plan gratuit : 3 annonces (le plan Pro les rend illimitées).
+  const freeLimit = 3
+  const mineCount = listings.filter((l) => l.ownerId === user?.id).length
+  const quotaBlocked = !editing && !user?.pro && mineCount >= freeLimit
 
   const [step, setStep] = useState(0)
   const [title, setTitle] = useState(existing?.title ?? '')
@@ -71,7 +86,7 @@ export default function AddProperty() {
   const [address, setAddress] = useState(existing?.address ?? '')
   const [bedrooms, setBedrooms] = useState(String(existing?.bedrooms ?? 1))
   const [bathrooms, setBathrooms] = useState(String(existing?.bathrooms ?? 1))
-  const [deposit, setDeposit] = useState(existing ? String(existing.deposit) : '')
+  const [depositMonths, setDepositMonths] = useState(String(existing?.depositMonths ?? 1))
   const [availableFrom, setAvailableFrom] = useState(
     existing?.availableFrom ?? new Date().toISOString().slice(0, 10),
   )
@@ -86,6 +101,57 @@ export default function AddProperty() {
   const [authorized, setAuthorized] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [estimate, setEstimate] = useState<{
+    prix_estime: number
+    intervalle_bas: number
+    intervalle_haut: number
+  } | null>(null)
+
+  // Estimation F6 en direct : conseille le propriétaire sur son prix.
+  useEffect(() => {
+    if (!surface || Number(surface) < 10) {
+      setEstimate(null)
+      return
+    }
+    let alive = true
+    const timer = window.setTimeout(() => {
+      backend
+        .estimate({
+          ville: city,
+          type: API_TYPE[type] ?? 'appartement',
+          etat: 'bon',
+          meuble: furnished,
+          surface: Number(surface),
+          chambres: Math.max(1, Number(bedrooms) || 1),
+          sdb: Math.max(1, Number(bathrooms) || 1),
+          nb_equipements: amenities.length,
+          age_annonces_ville: 30,
+        })
+        .then(({ data }) => {
+          if (!alive) return
+          setEstimate({
+            prix_estime: data.prix_estime,
+            intervalle_bas: data.intervalle_bas ?? Math.round(data.prix_estime * 0.85),
+            intervalle_haut: data.intervalle_haut ?? Math.round(data.prix_estime * 1.15),
+          })
+        })
+        .catch(() => {
+          if (alive) setEstimate(null)
+        })
+    }, 400)
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [city, type, surface, bedrooms, bathrooms, furnished, amenities.length])
+
+  const rentValue = Number(rent)
+  const ecartPct =
+    estimate && rentValue > 0
+      ? Math.round(((rentValue - estimate.prix_estime) / Math.max(1, estimate.prix_estime)) * 100)
+      : 0
+  const overpriced = Boolean(estimate && rentValue > estimate.intervalle_haut)
+  const severelyOverpriced = overpriced && ecartPct > 50
 
   const validateStep1 = () => {
     const next: Record<string, string> = {}
@@ -132,6 +198,10 @@ export default function AddProperty() {
   ]
 
   const save = async (status: 'draft' | 'pending') => {
+    if (quotaBlocked) {
+      showToast('Free plan limit reached (3 listings). Go Pro for unlimited listings.')
+      return
+    }
     if (!validateStep1()) {
       setStep(0)
       return
@@ -155,7 +225,8 @@ export default function AddProperty() {
       description,
       amenities,
       availableFrom,
-      deposit: Number(deposit || rent),
+      deposit: Number(rent) * Number(depositMonths || 0),
+      depositMonths: Number(depositMonths || 0),
       qualityScore: 74 + (photos.length >= 3 ? 8 : 0) + (description.length > 80 ? 6 : 0),
     }
     try {
@@ -171,8 +242,13 @@ export default function AddProperty() {
           : 'Listing submitted. A human reviews it before publication.',
       )
       navigate('/owner/listings')
-    } catch {
-      showToast('The listing could not be saved. Check the fields and try again.')
+    } catch (err) {
+      const detail = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail
+      showToast(
+        typeof detail === 'string'
+          ? detail
+          : 'The listing could not be saved. Check the fields and try again.',
+      )
     } finally {
       setSaving(false)
     }
@@ -194,6 +270,27 @@ export default function AddProperty() {
           <ArrowLeft size={12} /> Back to listings
         </Link>
       </div>
+
+      {quotaBlocked && (
+        <div
+          role="alert"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-soft px-4 py-3"
+        >
+          <div>
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-ink">
+              <Crown size={12} /> Free plan limit reached
+            </p>
+            <p className="mt-0.5 text-[10px] leading-relaxed text-amber-ink/80">
+              The free plan includes {freeLimit} listings and you already have {mineCount}. Go Pro
+              (49 DT / month) to publish unlimited listings, with detailed statistics, the Pro badge
+              and priority replies.
+            </p>
+          </div>
+          <Link to="/owner/pro" className="btn btn-primary btn-sm">
+            <Crown size={11} /> Go Pro
+          </Link>
+        </div>
+      )}
 
       <div className="mt-4 grid gap-1.5 sm:grid-cols-4">
         {steps.map((s, i) => (
@@ -253,7 +350,15 @@ export default function AddProperty() {
                     ))}
                   </select>
                 </Field>
-                <Field label="Monthly rent (DT)" error={errors.rent}>
+                <Field
+                  label="Monthly rent (DT)"
+                  error={errors.rent}
+                  hint={
+                    estimate
+                      ? `Model estimate for this home: ${money(estimate.prix_estime)} (${money(estimate.intervalle_bas)} – ${money(estimate.intervalle_haut)}).`
+                      : undefined
+                  }
+                >
                   <input
                     value={rent}
                     onChange={(e) => setRent(e.target.value.replace(/\D/g, ''))}
@@ -287,6 +392,54 @@ export default function AddProperty() {
                   />
                 </Field>
               </div>
+              {estimate && rentValue > 0 &&
+                (overpriced ? (
+                  <div
+                    role="alert"
+                    className={cn(
+                      'mt-3 flex gap-2.5 rounded-xl px-4 py-3',
+                      severelyOverpriced
+                        ? 'bg-rose-soft text-rose-ink'
+                        : 'bg-clay-soft text-[#8a5a46]',
+                    )}
+                  >
+                    <TriangleAlert
+                      size={14}
+                      className={cn(
+                        'mt-0.5 shrink-0',
+                        severelyOverpriced ? 'text-rose-ink' : 'text-clay',
+                      )}
+                    />
+                    <div>
+                      <p className="text-[11px] font-medium">
+                        {severelyOverpriced
+                          ? 'This price looks far too high'
+                          : 'This price looks high'}
+                      </p>
+                      <p className="mt-0.5 text-[10px] leading-relaxed">
+                        {money(rentValue)} is {Math.abs(ecartPct)}% above the estimated fair
+                        rent of {money(estimate.prix_estime)} for a similar home (range{' '}
+                        {money(estimate.intervalle_bas)} – {money(estimate.intervalle_haut)}).{' '}
+                        {severelyOverpriced
+                          ? 'An exaggerated price slows visits and is flagged for admin review.'
+                          : 'Consider lowering it to the estimated range to attract tenants faster.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setRent(String(estimate.prix_estime))}
+                        className="mt-2 text-[10px] font-medium underline"
+                      >
+                        Use the estimated price ({money(estimate.prix_estime)})
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-mint px-3 py-2 text-[10px] leading-relaxed text-forest">
+                    <Check size={11} className="mt-0.5 shrink-0" /> Your rent is in line with
+                    the model estimate ({money(estimate.prix_estime)}; range{' '}
+                    {money(estimate.intervalle_bas)} – {money(estimate.intervalle_haut)}).
+                  </p>
+                ))}
               <Field
                 label="Street address (optional)"
                 className="mt-3"
@@ -412,13 +565,25 @@ export default function AddProperty() {
                     className="input"
                   />
                 </Field>
-                <Field label="Deposit (DT)" hint="Leave empty to use one month’s rent.">
-                  <input
-                    value={deposit}
-                    onChange={(e) => setDeposit(e.target.value.replace(/\D/g, ''))}
-                    className="input"
-                    placeholder={rent || '680'}
-                  />
+                <Field
+                  label="Cautionnement (months)"
+                  hint={
+                    Number(rent) > 0
+                      ? `Security deposit: ${depositMonths} × ${money(Number(rent))} = ${money(Number(rent) * Number(depositMonths || 0))}. Paid once at signing.`
+                      : 'Security deposit paid once at signing. 1 month is the usual.'
+                  }
+                >
+                  <select
+                    value={depositMonths}
+                    onChange={(e) => setDepositMonths(e.target.value)}
+                    className="select"
+                  >
+                    {[0, 1, 2, 3, 4, 5, 6].map((n) => (
+                      <option key={n} value={n}>
+                        {n === 0 ? 'No deposit' : `${n} month${n > 1 ? 's' : ''}`}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
               </div>
               <div className="mt-4 space-y-2">
@@ -530,7 +695,7 @@ export default function AddProperty() {
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => save('draft')}
-                  disabled={saving}
+                  disabled={saving || quotaBlocked}
                   className="btn btn-outline btn-sm"
                 >
                   Save draft
@@ -543,7 +708,7 @@ export default function AddProperty() {
                     }
                     save('pending')
                   }}
-                  disabled={saving}
+                  disabled={saving || quotaBlocked}
                   className="btn btn-primary btn-sm"
                 >
                   {saving ? 'Submitting…' : editing ? 'Resubmit for review' : 'Submit for review'}

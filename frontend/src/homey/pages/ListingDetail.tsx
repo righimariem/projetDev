@@ -270,6 +270,11 @@ export default function ListingDetailPage() {
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1 truncate text-[12px] font-medium">
                     {owner?.name} {owner?.verified && <ShieldCheck size={11} className="text-forest" />}
+                    {owner?.pro && (
+                      <Badge tone="amber" className="shrink-0">
+                        Pro
+                      </Badge>
+                    )}
                   </p>
                   <p className="text-[10px] text-muted">Responds under 1 hour</p>
                 </div>
@@ -278,7 +283,12 @@ export default function ListingDetailPage() {
                 <span>Member since {owner?.since}</span>
                 <span className="text-right">Response rate 98%</span>
                 <span>{ownerListings} listings</span>
-                <span className="text-right">Deposit {money(listing.deposit)}</span>
+                <span className="text-right">
+                  Deposit{' '}
+                  {listing.depositMonths === 0
+                    ? 'none'
+                    : `${listing.depositMonths} month${listing.depositMonths > 1 ? 's' : ''} · ${money(listing.deposit)}`}
+                </span>
               </div>
 
               <button onClick={() => setContact(true)} className="btn btn-primary mt-4 w-full">
@@ -302,7 +312,13 @@ export default function ListingDetailPage() {
                   ['Available from', dateLabel(listing.availableFrom)],
                   ['Listed on', dateLabel(listing.createdAt)],
                   ['Reference', listing.reference],
-                  ['Deposit', money(listing.deposit)],
+                  [
+                    'Deposit',
+                    listing.depositMonths === 0
+                      ? 'None'
+                      : `${listing.depositMonths} month${listing.depositMonths > 1 ? 's' : ''} · ${money(listing.deposit)}`,
+                  ],
+                  ['Move-in total', money(listing.rent + listing.deposit)],
                   ['Furnished', listing.furnished ? 'Yes' : 'No'],
                   ['Metro', listing.nearMetro ? '4 min walk' : 'Bus / car'],
                 ].map(([k, v]) => (

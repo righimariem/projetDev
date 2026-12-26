@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from accounts.models import ProfilLocataire
 from listings.serializers import LogementSerializer
-from messaging.models import Notification
+from messaging.models import Conversation, DemandeVisite, Notification
 from ml.services.reco import recommander
 
 from .models import GroupeColoc, MembreGroupe, PropositionMatching
@@ -30,6 +30,59 @@ def _profil_de(user):
 def notifier(user, type_notif, titre, corps='', lien=''):
     """Crée une notification (US9.4) pour l'utilisateur."""
     Notification.objects.create(user=user, type=type_notif, titre=titre, corps=corps, lien=lien)
+
+
+def _contexte_pour_groupe(membres):
+    """Annonce et propriétaire à ajouter au groupe du binôme.
+
+    1. Dernière demande de visite du binôme (acceptée, puis en attente).
+    2. Sinon, dernière conversation d'un membre avec un propriétaire liée à une annonce.
+    """
+    ids = [u.pk for u in membres]
+    for statut in (DemandeVisite.Statut.ACCEPTEE, DemandeVisite.Statut.EN_ATTENTE):
+        demande = (DemandeVisite.objects
+                   .filter(locataire_id__in=ids, statut=statut)
+                   .select_related('logement', 'proprietaire')
+                   .order_by('-created_at').first())
+        if demande:
+            return demande.logement, demande.proprietaire
+    conv = (Conversation.objects
+            .filter(type=Conversation.Type.DIRECT, participants__id__in=ids,
+                    participants__role=User.Role.PROPRIETAIRE, logement__isnull=False)
+            .select_related('logement__proprietaire')
+            .order_by('-updated_at').distinct().first())
+    if conv:
+        return conv.logement, conv.logement.proprietaire
+    return None, None
+
+
+def _conversation_groupe(groupe, membres, logement=None, proprietaire=None):
+    """Ouvre la conversation du binôme : moi, mon binôme et le propriétaire.
+
+    La conversation directe existante entre les deux membres est convertie en
+    conversation de groupe (l'historique est conservé). Sinon une nouvelle
+    conversation de groupe est créée. Le propriétaire est ajouté s'il existe.
+    """
+    conv = None
+    if len(membres) >= 2:
+        conv = (Conversation.objects
+                .filter(type=Conversation.Type.DIRECT, participants=membres[0])
+                .filter(participants=membres[1]).first())
+    if conv is None:
+        conv = Conversation.objects.create(
+            type=Conversation.Type.GROUPE, groupe=groupe, logement=logement,
+        )
+    else:
+        conv.type = Conversation.Type.GROUPE
+        conv.groupe = groupe
+        if logement is not None and conv.logement_id is None:
+            conv.logement = logement
+        conv.save(update_fields=['type', 'groupe', 'logement', 'updated_at'])
+    participants = list(membres)
+    if proprietaire is not None and proprietaire not in participants:
+        participants.append(proprietaire)
+    conv.participants.add(*participants)
+    return conv
 
 
 # ---------- F3 : préférences de colocation ----------
@@ -104,6 +157,8 @@ class SuggestionsColocView(APIView):
                 'profil': ResumeLocataireSerializer(user).data,
                 'coloc': ColocProfilSerializer(user.profil_locataire).data,
                 'score': comp.score,
+                'score_regles': comp.score_regles,
+                'modele': 'ml' if comp.score_ml is not None else 'regles',
                 'explications': [e.as_dict() for e in comp.explications],
                 'critères_communs': comp.communs,
                 'critères_divergents': comp.divergents,
@@ -160,6 +215,13 @@ class PropositionsColocView(APIView):
             return Response({'detail': 'Profil locataire manquant.'}, status=400)
 
         comp = compatibilite(profil, profil_cible)
+        comp.score_regles = comp.score
+        from ml.services.matching import scorer_coloc
+
+        score_ml = scorer_coloc(profil, profil_cible)
+        if score_ml is not None:
+            comp.score_ml = score_ml
+            comp.score = score_ml
         prop, created = PropositionMatching.objects.get_or_create(
             expediteur=request.user, destinataire=cible,
             defaults={'score': comp.score,
@@ -206,20 +268,33 @@ class RepondrePropositionView(APIView):
         if action != 'accepter':
             return Response({'detail': 'action doit valoir accepter ou refuser.'}, status=400)
 
+        membres = (prop.expediteur, prop.destinataire)
         groupe, _ = GroupeColoc.objects.get_or_create(
             cree_par=prop.expediteur,
             nom=f'Colocation {prop.expediteur.first_name or prop.expediteur.username} '
                 f'& {prop.destinataire.first_name or prop.destinataire.username}',
         )
-        for u in (prop.expediteur, prop.destinataire):
+        for u in membres:
             MembreGroupe.objects.get_or_create(groupe=groupe, user=u)
         prop.statut = PropositionMatching.Statut.ACCEPTEE
         prop.groupe = groupe
         prop.repondu_at = timezone.now()
         prop.save(update_fields=['statut', 'groupe', 'repondu_at'])
+
+        # Le binôme confirmé ouvre une conversation de groupe : les deux
+        # colocataires + le propriétaire de l'annonce suivie.
+        logement, proprietaire = _contexte_pour_groupe(membres)
+        conv = _conversation_groupe(groupe, list(membres), logement, proprietaire)
+        lien_conv = f'/messages/{conv.pk}'
         notifier(prop.expediteur, Notification.Type.MATCHING,
                  f'{prop.destinataire.first_name or prop.destinataire.username} a accepté votre proposition',
-                 f'Vous formez le groupe « {groupe.nom} ».', f'/groupes/{groupe.pk}')
+                 f'Vous formez le groupe « {groupe.nom} ». Une conversation de groupe est ouverte.',
+                 lien_conv)
+        if proprietaire is not None and proprietaire.pk not in [u.pk for u in membres]:
+            notifier(proprietaire, Notification.Type.MESSAGE,
+                     'Nouvelle conversation de groupe',
+                     f'{groupe.nom} vous a ajouté à leur conversation de groupe.',
+                     lien_conv)
         return Response(PropositionSerializer(prop).data)
 
 
@@ -309,9 +384,14 @@ class RepondreInvitationView(APIView):
             return Response({'detail': 'action doit valoir accepter ou refuser.'}, status=400)
         membre.statut = MembreGroupe.Statut.MEMBRE
         membre.save(update_fields=['statut'])
+        # Un nouveau membre accepté rejoint la conversation de groupe existante.
+        conv = (Conversation.objects
+                .filter(type=Conversation.Type.GROUPE, groupe=membre.groupe).first())
+        if conv:
+            conv.participants.add(request.user)
         notifier(membre.groupe.cree_par, Notification.Type.INVITATION,
                  f'{request.user.first_name or request.user.username} a rejoint « {membre.groupe.nom} »',
-                 'Votre groupe est prêt.', f'/groupes/{membre.groupe.pk}')
+                 'Votre groupe est prêt.', f'/messages/{conv.pk}' if conv else '/messages')
         return Response(GroupeColocSerializer(membre.groupe).data)
 
 
@@ -392,6 +472,8 @@ class RecosGroupeView(APIView):
             data.append({
                 'logement': LogementSerializer(r.logement, context={'request': request}).data,
                 'score': r.score,
+                'score_regles': r.score_regles,
+                'modele': 'ml' if r.score_ml is not None else 'regles',
                 'explications': explications,
             })
 

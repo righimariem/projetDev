@@ -19,7 +19,8 @@ class DemandesVisiteView(APIView):
 
     def get(self, request):
         qs = (DemandeVisite.objects
-              .select_related('logement', 'locataire', 'proprietaire'))
+              .select_related('logement', 'locataire', 'proprietaire',
+                              'proprietaire__profil_proprietaire'))
         if request.user.role == User.Role.ADMIN:
             pass
         elif request.user.role == User.Role.PROPRIETAIRE:
@@ -81,11 +82,17 @@ class RepondreDemandeView(APIView):
             return Response({'detail': 'action doit valoir accepter ou refuser.'},
                             status=status.HTTP_400_BAD_REQUEST)
         demande.save(update_fields=['statut'])
+        # Avantage Pro : la réponse d'un propriétaire Pro est signalée comme
+        # prioritaire au locataire (notification et demande marquée).
+        profil = getattr(demande.proprietaire, 'profil_proprietaire', None)
+        prioritaire = bool(profil and profil.est_pro)
         Notification.objects.create(
             user=demande.locataire,
             type=Notification.Type.ANNONCE,
-            titre=('Votre demande de visite est acceptée'
-                   if action == 'accepter' else 'Votre demande de visite est refusée'),
+            titre=('Réponse prioritaire — ' if prioritaire else '') + (
+                'Votre demande de visite est acceptée'
+                if action == 'accepter' else 'Votre demande de visite est refusée'
+            ),
             corps=f'{demande.logement.titre} — {demande.logement.ville}',
             lien='/messages',
         )

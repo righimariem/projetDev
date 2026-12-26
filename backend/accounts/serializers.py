@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .models import ProfilLocataire, ProfilProprietaire
+from .models import AbonnementPro, ProfilLocataire, ProfilProprietaire
 
 User = get_user_model()
 
@@ -19,14 +19,43 @@ class ProfilLocataireSerializer(serializers.ModelSerializer):
 
 
 class ProfilProprietaireSerializer(serializers.ModelSerializer):
+    """Profil propriétaire + état effectif du plan (Pro seulement si non expiré)."""
+
+    plan = serializers.SerializerMethodField()
+    pro_actif = serializers.BooleanField(source='est_pro', read_only=True)
+
     class Meta:
         model = ProfilProprietaire
-        fields = ['agence', 'verifie']
+        fields = ['agence', 'verifie', 'plan', 'pro_actif', 'pro_depuis', 'pro_jusqu_a']
+
+    def get_plan(self, obj):
+        return ProfilProprietaire.PLAN_PRO if obj.est_pro else ProfilProprietaire.PLAN_GRATUIT
+
+
+class AbonnementProSerializer(serializers.ModelSerializer):
+    """Abonnement Pro : déclaration de paiement, validation admin et activation."""
+
+    proprietaire_nom = serializers.SerializerMethodField()
+    proprietaire_email = serializers.CharField(source='proprietaire.email', read_only=True)
+    actif = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = AbonnementPro
+        fields = [
+            'id', 'proprietaire', 'proprietaire_nom', 'proprietaire_email', 'montant',
+            'duree_jours', 'methode', 'reference_paiement', 'statut', 'actif',
+            'created_at', 'paye_le', 'expire_le',
+        ]
+        read_only_fields = fields
+
+    def get_proprietaire_nom(self, obj):
+        user = obj.proprietaire
+        return f'{user.first_name} {user.last_name}'.strip() or user.username
 
 
 class UserSerializer(serializers.ModelSerializer):
     profil_locataire = ProfilLocataireSerializer(read_only=True)
-    profil_proprietaire = ProfilProprietaireSerializer(read_only=True)
+    profil_proprietaire = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -36,6 +65,11 @@ class UserSerializer(serializers.ModelSerializer):
             'profil_locataire', 'profil_proprietaire',
         ]
         read_only_fields = ['id', 'role', 'is_suspended', 'date_joined']
+
+    def get_profil_proprietaire(self, obj):
+        # Lecture fraîche : le plan Pro (gratuit / pro) reflète toujours la base.
+        profil = ProfilProprietaire.objects.filter(user=obj).first()
+        return ProfilProprietaireSerializer(profil).data if profil else None
 
 
 class RegisterSerializer(serializers.ModelSerializer):

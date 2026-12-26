@@ -7,8 +7,15 @@ de valider MAE/R² de façon reproductible sans données externes.
 from __future__ import annotations
 
 import random
+from pathlib import Path
 
 import pandas as pd
+
+CHEMIN_EXTERNE = Path(__file__).resolve().parent / 'homey_f6_clean.csv'
+COLONNES = [
+    'ville', 'type', 'etat', 'meuble', 'surface', 'chambres', 'sdb',
+    'nb_equipements', 'age_annonces_ville', 'prix',
+]
 
 # Prix au m² typiques (DT/mois) par ville — ordre de grandeur tunisien
 PRIX_M2 = {
@@ -75,10 +82,26 @@ def depuis_db() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def depuis_csv_externe() -> pd.DataFrame:
+    """Annonces réelles du dataset externe nettoyé (ml/datasets/homey_f6_clean.csv)."""
+    if not CHEMIN_EXTERNE.exists():
+        return pd.DataFrame(columns=COLONNES)
+    df = pd.read_csv(CHEMIN_EXTERNE)
+    if 'source' in df.columns:
+        df = df[df['source'] == 'real']
+    df = df[COLONNES].copy()
+    df['meuble'] = df['meuble'].astype(bool)
+    return df
+
+
 def dataset_complet(n_synth: int = 2500, seed: int = 42) -> pd.DataFrame:
-    """Synthétique + réel concaténés."""
+    """Synthétique + réel (base + dataset externe nettoyé) concaténés."""
     synth = generer(n_synth, seed=seed)
-    reel = depuis_db()
+    reel = pd.concat([depuis_db(), depuis_csv_externe()], ignore_index=True)
     if reel.empty:
         return synth
-    return pd.concat([reel, synth], ignore_index=True)
+    return (
+        pd.concat([reel, synth], ignore_index=True)
+        .drop_duplicates(subset=COLONNES)
+        .reset_index(drop=True)
+    )
