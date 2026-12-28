@@ -67,5 +67,6 @@ class GroupeColocSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GroupeColoc
-        fields = ['id', 'nom', 'cree_par', 'membres', 'created_at']
+        fields = ['id', 'nom', 'cree_par', 'membres', 'groupe_origine', 'proprietaire',
+                  'created_at']
         read_only_fields = fields

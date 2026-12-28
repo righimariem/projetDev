@@ -1,0 +1,29 @@
+{\reset@font\mtcSfont\mtc@string\contentsline{section}{\noexpand \leavevmode \numberline {8.1}Introduction}{\reset@font\mtcSfont 78}{section.8.1}}
+{\reset@font\mtcSfont\mtc@string\contentsline{section}{\noexpand \leavevmode \numberline {8.2}Backlog du sprint}{\reset@font\mtcSfont 78}{section.8.2}}
+{\reset@font\mtcSfont\mtc@string\contentsline{section}{\noexpand \leavevmode \numberline {8.3}Spécifications fonctionnelles}{\reset@font\mtcSfont 79}{section.8.3}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.3.1}Classification des cas d'utilisation par acteur}{\reset@font\mtcSSfont 80}{subsection.8.3.1}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.3.2}Étude des cas d'utilisation}{\reset@font\mtcSSfont 80}{subsection.8.3.2}}
+{\reset@font\mtcSfont\mtc@string\contentsline{section}{\noexpand \leavevmode \numberline {8.4}Conception}{\reset@font\mtcSfont 82}{section.8.4}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.4.1}Recherche en langage naturel}{\reset@font\mtcSSfont 82}{subsection.8.4.1}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.4.2}Description assistée, analyse automatique et qualité}{\reset@font\mtcSSfont 82}{subsection.8.4.2}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Description assistée (US5.1).}{\reset@font\mtcPfont 82}{paragraph*.125}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Analyse automatique (US5.4).}{\reset@font\mtcPfont 82}{paragraph*.126}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Incohérences (US5.3).}{\reset@font\mtcPfont 83}{paragraph*.127}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Score de qualité (US5.6).}{\reset@font\mtcPfont 83}{paragraph*.128}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.4.3}Profil comportemental (US6.4)}{\reset@font\mtcSSfont 83}{subsection.8.4.3}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.4.4}Monétisation : Boost et abonnement Pro}{\reset@font\mtcSSfont 83}{subsection.8.4.4}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Fonctionnement des paiements.}{\reset@font\mtcPfont 84}{paragraph*.130}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.4.5}Qualité, sécurité, intégration continue et déploiement}{\reset@font\mtcSSfont 84}{subsection.8.4.5}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Tests automatisés.}{\reset@font\mtcPfont 84}{paragraph*.132}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Intégration continue.}{\reset@font\mtcPfont 85}{paragraph*.134}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Sécurité.}{\reset@font\mtcPfont 85}{paragraph*.135}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Déploiement.}{\reset@font\mtcPfont 86}{paragraph*.136}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.4.6}Diagrammes de séquence}{\reset@font\mtcSSfont 86}{subsection.8.4.6}}
+{\reset@font\mtcSSfont\mtc@string\contentsline{subsection}{\noexpand \leavevmode \numberline {8.4.7}Diagramme de classes}{\reset@font\mtcSSfont 87}{subsection.8.4.7}}
+{\reset@font\mtcSfont\mtc@string\contentsline{section}{\noexpand \leavevmode \numberline {8.5}Interfaces}{\reset@font\mtcSfont 88}{section.8.5}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Recherche en langage naturel.}{\reset@font\mtcPfont 88}{paragraph*.140}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Abonnement Pro du propriétaire.}{\reset@font\mtcPfont 88}{paragraph*.142}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Vérification des paiements Boost.}{\reset@font\mtcPfont 89}{paragraph*.144}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Vérification des abonnements Pro.}{\reset@font\mtcPfont 89}{paragraph*.146}}
+{\reset@font\mtcPfont\mtc@string\contentsline{paragraph}{\noexpand \leavevmode Statistiques de la plateforme.}{\reset@font\mtcPfont 90}{paragraph*.148}}
+{\reset@font\mtcSfont\mtc@string\contentsline{section}{\noexpand \leavevmode \numberline {8.6}Conclusion}{\reset@font\mtcSfont 91}{section.8.6}}

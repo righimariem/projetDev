@@ -3,7 +3,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from accounts.views import LoginView, RegisterView, TokenRefreshView
+from accounts.views import ForgotPasswordView, LoginView, RegisterView, TokenRefreshView
 from listings.views_admin import AnnoncesStatutView, DecisionModerationView, FileModerationView
 
 urlpatterns = [
@@ -12,6 +12,7 @@ urlpatterns = [
     path('api/v1/auth/register/', RegisterView.as_view(), name='register'),
     path('api/v1/auth/login/', LoginView.as_view(), name='login'),
     path('api/v1/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/v1/auth/forgot-password/', ForgotPasswordView.as_view(), name='forgot-password'),
     # Applications
     path('api/v1/', include('accounts.urls')),
     path('api/v1/', include('listings.urls')),

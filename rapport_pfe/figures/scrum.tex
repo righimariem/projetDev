@@ -1,0 +1,30 @@
+% Processus Scrum
+\begin{tikzpicture}[
+  box/.style={rectangle, rounded corners=3pt, draw=homeydark, thick, fill=homeysage,
+    align=center, font=\scriptsize, text width=2.5cm, minimum height=0.9cm, inner sep=3pt},
+  art/.style={rectangle, rounded corners=3pt, draw=homeyterra, thick, fill=orange!8,
+    align=center, font=\scriptsize, text width=2.5cm, minimum height=0.9cm, inner sep=3pt},
+  node distance=0.5cm and 0.8cm
+]
+\node[box] (pb) {Product Backlog};
+\node[art, right=1.1cm of pb] (sp) {Sprint Planning};
+\node[box, right=1.1cm of sp] (sb) {Sprint Backlog};
+\node[box, below=1.25cm of sb] (sprint) {Sprint\\ 2 semaines};
+\node[art, left=1.1cm of sprint] (daily) {Daily Scrum\\(24 h)};
+\node[box, left=1.1cm of daily] (inc) {Incrément\\ de produit};
+\node[art, below=1.0cm of daily] (review) {Sprint Review};
+\node[art, right=1.1cm of review] (retro) {Sprint Retrospective};
+\draw[arrow] (pb) -- (sp);
+\draw[arrow] (sp) -- (sb);
+\draw[arrow] (sb) -- (sprint);
+\draw[arrow] (sprint) -- (daily);
+\draw[arrow] (daily) -- (inc);
+\draw[arrow] (inc.south) |- (review.west);
+\draw[arrow] (review) -- (retro);
+\draw[arrow] (retro.north) |- (pb.south);
+\node[font=\scriptsize\itshape, text=homeygray, align=center] at (3.2,-2.2)
+  {Le cycle recommence à chaque sprint : les enseignements de la rétrospective alimentent le backlog suivant.};
+\node[draw=homeygreen, fill=homeygreen, text=white, rounded corners=2pt, font=\scriptsize\bfseries,
+      above=0.35cm of sp] (eq) {Équipe Scrum};
+\draw[homeygreen, thin] (eq.south) -- (sp.north);
+\end{tikzpicture}

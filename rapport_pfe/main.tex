@@ -1,0 +1,69 @@
+% =====================================================================
+%  HOMEY — Rapport de Projet de Fin d'Études
+%  Équipe : Mayssa Chalghoum, Mariem Righi, Salma Mhadhbi
+%  Compilation : pdflatex main.tex (deux passes) ou tectonic main.tex
+%                ou directement sur Overleaf (pdfLaTeX, 2 passes)
+% =====================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+\input{preamble}
+\dominitoc
+
+\begin{document}
+
+% ---------- Page de garde ----------
+\pagenumbering{gobble}
+\input{pages/garde}
+\clearpage
+
+% ---------- Pages liminaires ----------
+\pagenumbering{roman}
+\input{pages/dedicaces}
+\clearpage
+\input{pages/remerciements}
+\clearpage
+
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+
+% ---------- Corps du rapport ----------
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{chapters/introduction}
+\clearpage
+
+\input{chapters/ch1_cadre}
+\clearpage
+
+\input{chapters/ch2_etude}
+\clearpage
+
+\input{chapters/ch3_sprint1}
+\clearpage
+
+\input{chapters/ch4_sprint2}
+\clearpage
+
+\input{chapters/ch5_sprint3}
+\clearpage
+
+\input{chapters/ch6_sprint4}
+\clearpage
+
+\input{chapters/ch7_sprint5}
+\clearpage
+
+\input{chapters/ch8_sprint6}
+\clearpage
+
+\input{chapters/conclusion}
+\clearpage
+
+\input{chapters/bibliographie}
+
+\end{document}

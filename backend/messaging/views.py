@@ -48,8 +48,11 @@ class ConversationsView(APIView):
                 groupes_coloc__groupe_id=groupe_id, groupes_coloc__statut='membre'))
             if not membres:
                 return Response({'detail': 'Groupe sans membre actif.'}, status=400)
+            # Chat interne du groupe : on exclut les fils ouverts avec un
+            # propriétaire (un fil séparé par propriétaire contacté).
             conv = (Conversation.objects
                     .filter(type=Conversation.Type.GROUPE, groupe_id=groupe_id)
+                    .exclude(participants__role=User.Role.PROPRIETAIRE)
                     .first())
             if conv is None:
                 conv = Conversation.objects.create(type=Conversation.Type.GROUPE,

@@ -1,0 +1,190 @@
+% =====================================================================
+%  HOMEY — Rapport PFE : préambule commun
+%  Compilation : pdflatex main.tex (x2) ou tectonic main.tex / Overleaf
+% =====================================================================
+
+% ---------- Encodage, langues, polices ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{newunicodechar}
+\newunicodechar{œ}{\oe}
+\newunicodechar{Œ}{\OE}
+\newunicodechar{—}{\textemdash}
+\newunicodechar{–}{\textendash}
+\newunicodechar{’}{\textquoteright}
+
+% ---------- Mise en page ----------
+\usepackage[a4paper,left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{2pt}
+
+% ---------- Couleurs HOMEY ----------
+\usepackage{xcolor}
+\definecolor{homeygreen}{HTML}{2F6F5E}
+\definecolor{homeydark}{HTML}{1F3D33}
+\definecolor{homeyterra}{HTML}{B85C43}
+\definecolor{homeycream}{HTML}{F7F4EE}
+\definecolor{homeysage}{HTML}{E6EFEA}
+\definecolor{homeygold}{HTML}{B98A3A}
+\definecolor{homeygray}{HTML}{5A6660}
+\definecolor{codebg}{HTML}{F5F3EF}
+
+% ---------- Tableaux, listes, figures ----------
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=*,itemsep=1pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=*,itemsep=1pt,topsep=3pt}
+\usepackage{graphicx}
+\graphicspath{{images/}{figures/}}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=endash,justification=centering,skip=4pt}
+\captionsetup[table]{position=bottom}
+\usepackage{subcaption}
+
+% ---------- En-têtes et pieds de page ----------
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\renewcommand{\chaptermark}[1]{\markboth{\chaptername\ \thechapter.\ #1}{}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape\nouppercase{\leftmark}}
+\fancyhead[R]{\small\itshape HOMEY}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyhead[L]{\small\itshape\nouppercase{\leftmark}}%
+  \fancyhead[R]{\small\itshape HOMEY}%
+  \fancyfoot[C]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0.4pt}%
+}
+
+% ---------- Style des chapitres ----------
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\filright}
+  {\Large\MakeUppercase{\chaptertitlename}\ \thechapter}
+  {6pt}
+  {\Huge}
+  [\vspace{6pt}]
+\titlespacing*{\chapter}{0pt}{-18pt}{22pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{homeydark}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{homeydark}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
+
+% ---------- Sommaire local de chaque chapitre ----------
+\usepackage{minitoc}
+\setcounter{minitocdepth}{2}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\renewcommand{\mtctitle}{Sommaire}
+\mtcsetfont{minitoc}{section}{\small\bfseries}
+\mtcsetfont{minitoc}{subsection}{\small}
+\mtcsetfont{minitoc}{subsubsection}{\small\itshape}
+\mtcsetfeature{minitoc}{before}{\vspace{-2pt}}
+\mtcsetfeature{minitoc}{after}{\vspace{10pt}}
+
+% ---------- Code source ----------
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{homeygray!40},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  keywordstyle=\color{homeygreen}\bfseries,
+  commentstyle=\color{homeygray}\itshape,
+  stringstyle=\color{homeyterra},
+  captionpos=b,
+  extendedchars=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ç}{{\c c}}1 {ù}{{\`u}}1 {ô}{{\^o}}1 {î}{{\^i}}1 {û}{{\^u}}1
+}
+
+% ---------- Liens ----------
+\usepackage[colorlinks=true,linkcolor=homeygreen,citecolor=homeygreen,urlcolor=homeyterra,bookmarksnumbered=true]{hyperref}
+\usepackage{url}
+
+% ---------- TikZ ----------
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,shapes.misc,shapes.multipart,calc,fit,backgrounds,decorations.pathreplacing,chains,matrix}
+
+\tikzset{
+  >=Stealth,
+  every node/.style={font=\small},
+  blk/.style={rectangle, rounded corners=3pt, draw=homeydark, thick, fill=homeysage,
+    align=center, text width=3.1cm, minimum height=1.05cm, inner sep=4pt},
+  blk2/.style={rectangle, rounded corners=3pt, draw=homeygreen, thick, fill=white,
+    align=center, text width=3.1cm, minimum height=1.05cm, inner sep=4pt},
+  blkwarm/.style={rectangle, rounded corners=3pt, draw=homeyterra, thick, fill=orange!6,
+    align=center, text width=3.1cm, minimum height=1.05cm, inner sep=4pt},
+  db/.style={cylinder, shape border rotate=90, aspect=0.22, draw=homeydark, thick, fill=homeycream,
+    align=center, text width=2.5cm, minimum height=1.15cm, inner sep=3pt},
+  smallbox/.style={rectangle, rounded corners=2pt, draw=homeygray, fill=white, align=center,
+    font=\scriptsize, inner sep=3pt},
+  callout/.style={rectangle, rounded corners=3pt, draw=homeygreen, fill=homeysage!70, align=left,
+    font=\scriptsize, inner sep=5pt},
+  class/.style={draw=homeydark, thick, rounded corners=1pt, fill=white, align=left,
+    font=\scriptsize, inner sep=3pt},
+  pbox/.style={rectangle, rounded corners=2pt, draw=homeydark, thick, fill=homeysage,
+    align=center, font=\scriptsize\bfseries, minimum width=2.3cm, minimum height=0.62cm, inner sep=3pt},
+  arrow/.style={-{Stealth[length=2.4mm]}, thick, draw=homeydark},
+  darrow/.style={-{Stealth[length=2.4mm]}, thick, dashed, draw=homeygray},
+  lab/.style={font=\scriptsize, align=center},
+}
+
+% Acteur UML (bâton)
+\newcommand{\umlactor}[3]{% #1 nom, #2 position, #3 étiquette
+  \begin{scope}[shift={#2}]
+    \draw[thick, draw=homeydark] (0,0.55) circle (0.16);
+    \draw[thick, draw=homeydark] (0,0.39) -- (0,-0.05);
+    \draw[thick, draw=homeydark] (-0.26,0.22) -- (0.26,0.22);
+    \draw[thick, draw=homeydark] (0,-0.05) -- (-0.22,-0.42);
+    \draw[thick, draw=homeydark] (0,-0.05) -- (0.22,-0.42);
+    \node[font=\scriptsize, align=center, text width=2.4cm, anchor=north] at (0,-0.58) {#3};
+  \end{scope}
+}
+
+% Message de diagramme de séquence : \seqmsg{expéditeur}{destinataire}{profondeur}{texte}
+\newcommand{\seqmsg}[4]{%
+  \draw[arrow] ($(#1.south)+(0,-#3)$) -- node[above, font=\scriptsize, align=center, inner sep=2pt] {#4} ($(#2.south)+(0,-#3)$);
+}
+\newcommand{\seqret}[4]{%
+  \draw[darrow] ($(#1.south)+(0,-#3)$) -- node[above, font=\scriptsize, align=center, inner sep=2pt] {#4} ($(#2.south)+(0,-#3)$);
+}
+% Auto-appel d'un participant : \seqself{participant}{profondeur}{texte}
+\newcommand{\seqself}[3]{%
+  \draw[arrow] ($(#1.south)+(0.12,-#2+0.2)$) -- ++(0.5,0) -- ++(0,-0.45) -- ($(#1.south)+(0.12,-#2-0.25)$);
+  \node[font=\scriptsize, align=left, anchor=west] at ($(#1.south)+(0.7,-#2-0.03)$) {#3};
+}
+
+% Case de classe UML simple : \umlclass{nom}{position}{contenu}
+\newcommand{\umlclass}[3]{%
+  \node[class, inner sep=4pt] (#1) #2 {\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.3cm}@{}}#3\end{tabular}};
+}
+% Classe UML placée par options TikZ (positioning) : \umlclassrel{nom}{options}{contenu}
+\newcommand{\umlclassrel}[3]{%
+  \node[class, inner sep=4pt, #2] (#1) {\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.3cm}@{}}#3\end{tabular}};
+}
+
+% Encadré « À retenir »
+\newenvironment{pointcle}{%
+  \begin{center}\begin{tikzpicture}
+  \node[callout, text width=\dimexpr\linewidth-2.2cm\relax, inner sep=7pt] (box) \bgroup
+}{%
+  \egroup;\end{tikzpicture}\end{center}
+}

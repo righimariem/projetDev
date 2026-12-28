@@ -7,6 +7,26 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
+def _load_dotenv(path):
+    """Charge un fichier .env simple (CLE=valeur) sans écraser os.environ."""
+    if not path.is_file():
+        return
+    for ligne in path.read_text(encoding='utf-8').splitlines():
+        ligne = ligne.strip()
+        if not ligne or ligne.startswith('#') or '=' not in ligne:
+            continue
+        cle, valeur = ligne.split('=', 1)
+        cle = cle.strip()
+        valeur = valeur.strip().strip('"').strip("'")
+        if cle and cle not in os.environ:
+            os.environ[cle] = valeur
+
+
+# Variables d'environnement : fichier .env à la racine du projet ou dans backend/.
+_load_dotenv(BASE_DIR.parent / '.env')
+_load_dotenv(BASE_DIR / '.env')
+
 # Secrets hors du code (Sprint 6 — sécurité) : variables d'environnement,
 # avec repli de développement. En production : définir HOMEY_SECRET_KEY,
 # HOMEY_DEBUG=0 et HOMEY_ALLOWED_HOSTS (US10.4).
@@ -194,6 +214,23 @@ CORS_ALLOWED_ORIGINS = [
 # payer un boost (20 DT). À remplacer par le numéro réel de Homey via
 # HOMEY_PAIEMENT_NUMERO ; la valeur par défaut est un exemple.
 HOMEY_PAIEMENT_NUMERO = os.environ.get('HOMEY_PAIEMENT_NUMERO', '+216 00 000 000')
+
+# Email : mot de passe oublié. Par défaut, l email est affiché dans la console
+# du serveur Django (backend.log). Pour un envoi réel, définir les variables
+# HOMEY_EMAIL_HOST, HOMEY_EMAIL_PORT, HOMEY_EMAIL_USER, HOMEY_EMAIL_PASSWORD,
+# HOMEY_EMAIL_TLS=1 et HOMEY_EMAIL_FROM.
+EMAIL_BACKEND = os.environ.get(
+    'HOMEY_EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend'
+    if not os.environ.get('HOMEY_EMAIL_HOST')
+    else 'django.core.mail.backends.smtp.EmailBackend',
+)
+EMAIL_HOST = os.environ.get('HOMEY_EMAIL_HOST', '')
+EMAIL_PORT = int(os.environ.get('HOMEY_EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.environ.get('HOMEY_EMAIL_TLS', '1') != '0'
+EMAIL_HOST_USER = os.environ.get('HOMEY_EMAIL_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('HOMEY_EMAIL_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.environ.get('HOMEY_EMAIL_FROM', 'no-reply@homey.tn')
 
 # Monitoring erreurs (US10.4 — production) : actif seulement si HOMEY_SENTRY_DSN
 # est défini et que sentry-sdk est installé (requirements-prod.txt).

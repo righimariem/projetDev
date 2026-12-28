@@ -45,6 +45,16 @@ class GroupeColoc(models.Model):
     cree_par = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='groupes_crees'
     )
+    # Groupe dédié à un propriétaire contacté depuis un groupe de locataires :
+    # `groupe_origine` = groupe d'origine, `proprietaire` = propriétaire invité.
+    groupe_origine = models.ForeignKey(
+        'self', on_delete=models.CASCADE, null=True, blank=True,
+        related_name='groupes_proprietaires',
+    )
+    proprietaire = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='groupes_proprietaires',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

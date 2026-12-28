@@ -1,0 +1,30 @@
+% Briques intelligentes F1 à F8 de HOMEY
+\begin{tikzpicture}[
+  brick/.style={rectangle, rounded corners=4pt, draw=homeydark, thick, align=center,
+    font=\scriptsize, text width=3.05cm, minimum height=1.35cm, inner sep=4pt},
+  ia/.style={brick, fill=homeysage},
+  filtre/.style={brick, fill=homeycream},
+  expl/.style={brick, fill=orange!10, draw=homeyterra, dashed},
+  node distance=0.45cm and 0.45cm
+]
+\node[ia] (f2) {\textbf{F2 -- Client $\rightarrow$ Logement}\\
+  Recommande les logements adaptés au profil avec un score en pourcentage.};
+\node[ia, right=of f2] (f4) {\textbf{F4 -- Client $\rightarrow$ Client}\\
+  Compare deux profils de locataires et calcule une compatibilité.};
+\node[ia, right=of f4] (f5) {\textbf{F5 -- Groupe $\rightarrow$ Logement}\\
+  Combine les budgets des membres et recommande un logement au groupe.};
+\node[filtre, below=0.55cm of f2] (f1) {\textbf{F1 -- Recherche multicritères}\\
+  Ville, budget, chambres, surface, équipements, disponibilité, caution.};
+\node[ia, below=0.55cm of f4] (f6) {\textbf{F6 -- Estimation du prix}\\
+  Modèle de Machine Learning qui estime le loyer mensuel d'un bien.};
+\node[ia, below=0.55cm of f5] (f7) {\textbf{F7 -- Prix inhabituel}\\
+  Compare le prix demandé au prix estimé et signale les écarts importants.};
+\node[expl, below=0.55cm of f6] (f8) {\textbf{F8 -- Explication}\\
+  Chaque score est accompagné des raisons qui le justifient (transversal F2, F4, F5).};
+\node[draw=homeygreen, line width=1pt, rounded corners=3pt, fill=homeygreen,
+      text=white, font=\small\bfseries, minimum width=4cm, minimum height=0.8cm,
+      below=0.7cm of f8] (homey) {HOMEY -- plateforme d'aide à la décision immobilière};
+\draw[darrow] (f8.south) -- (homey.north);
+\foreach \n in {f1,f2,f4,f5,f6,f7,f8} { \draw[homeygreen!55, thin] (homey.north) ++(0,0.05) -- (\n.south); }
+\node[font=\scriptsize\itshape, text=homeygray, below=0.12cm of homey] {F3 (critères de colocation) et les modules de confiance complètent ces briques.};
+\end{tikzpicture}

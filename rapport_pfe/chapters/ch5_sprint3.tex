@@ -1,0 +1,287 @@
+% =====================================================================
+%  Chapitre 5 — Sprint 3 : Administration et validation
+% =====================================================================
+\chapter{Sprint 3 : Administration et validation}
+\minitoc
+
+\section{Introduction}
+Le troisième sprint met en place l'administration de la plateforme. Pour garantir la confiance entre locataires et propriétaires, chaque annonce est vérifiée par un administrateur avant publication. Les utilisateurs peuvent signaler une annonce ou un comportement suspect, et l'administrateur traite ces signalements. Le sprint introduit également le tableau de bord statistique et la file des alertes générées par l'intelligence artificielle.
+
+\section{Backlog du sprint}
+Le backlog du Sprint 3 est présenté dans le tableau~\ref{tab:backlog-s3}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.1cm}Xp{1.5cm}X@{}}
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+US4.1 & En tant qu'administrateur, je veux gérer les utilisateurs afin de contrôler les comptes. & 4.1.A \newline 4.1.B \newline 4.1.C & Exposer la liste des utilisateurs avec filtre par rôle et recherche. \newline Développer la page \og Users\fg{} . \newline Tester la liste, les filtres et l'accès réservé à l'admin. \\
+\addlinespace
+US4.2 & En tant qu'administrateur, je veux suspendre ou réactiver un compte. & 4.2.A \newline 4.2.B \newline 4.2.C & Implémenter la suspension et la réactivation (compte désactivé). \newline Ajouter les actions dans l'interface. \newline Tester le blocage de la connexion et l'interdiction d'auto-suspension. \\
+\addlinespace
+US4.3 & En tant qu'administrateur, je veux consulter les annonces en attente. & 4.3.A \newline 4.3.B & Créer la file \texttt{/admin/annonces/en-attente/}. \newline Développer la page \og Pending listings\fg{} . \\
+\addlinespace
+US4.4 & En tant qu'administrateur, je veux accepter ou refuser une annonce avec une justification. & 4.4.A \newline 4.4.B \newline 4.4.C & Modéliser \texttt{ModerationDecision}. \newline Implémenter la décision (statut actif ou refusé, justification obligatoire). \newline Tester l'acceptation, le refus et la justification obligatoire. \\
+\addlinespace
+US4.5 & En tant qu'utilisateur, je veux signaler une annonce ou un compte suspect. & 4.5.A \newline 4.5.B & Modéliser \texttt{Signalement} et l'endpoint de création. \newline Tester la création et le motif obligatoire. \\
+\addlinespace
+US4.6 & En tant qu'administrateur, je veux traiter les signalements. & 4.6.A \newline 4.6.B & Exposer la liste et l'action de traitement des signalements. \newline Tester le traitement réservé à l'admin. \\
+\addlinespace
+US4.7 & En tant qu'administrateur, je veux consulter un tableau de bord statistique. & 4.7.A \newline 4.7.B \newline 4.7.C & Agréger les statistiques (utilisateurs, annonces, signalements, prix moyen). \newline Développer les graphiques du tableau de bord. \newline Tester les données renvoyées. \\
+\addlinespace
+US4.8 & En tant qu'administrateur, je veux consulter les alertes générées par l'IA. & 4.8.A \newline 4.8.B \newline 4.8.C & Exposer les files des anomalies et des incohérences. \newline Développer la page \og AI alerts\fg{} avec les actions de traitement. \newline Tester le traitement des alertes (à vérifier, en revue, vérifié). \\
+\bottomrule
+\end{tabularx}
+\caption{Backlog du Sprint 3}
+\label{tab:backlog-s3}
+\end{table}
+
+\section{Spécifications fonctionnelles}
+\subsection{Classification des cas d'utilisation par acteur}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} \\
+\midrule
+Utilisateur & Signaler une annonce ou un compte. \\
+\addlinespace
+Administrateur & Gérer les utilisateurs, suspendre ou réactiver un compte, consulter les annonces en attente, accepter ou refuser une annonce avec justification, traiter les signalements, consulter le tableau de bord, consulter et traiter les alertes IA. \\
+\bottomrule
+\end{tabularx}
+\caption{Classification des cas d'utilisation du Sprint 3}
+\label{tab:uc-s3}
+\end{table}
+
+\subsection{Étude des cas d'utilisation}
+La figure~\ref{fig:uc-s3} présente le diagramme de cas d'utilisation du Sprint 3.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[uc/.style={draw=homeydark, fill=white, ellipse, minimum width=6.4cm, minimum height=0.68cm, inner sep=2pt, font=\scriptsize}]
+\draw[draw=homeygreen, fill=homeycream, rounded corners=4pt] (1.4,-0.1) rectangle (11.4,-6.9);
+\node[font=\small\bfseries, text=homeygreen] at (6.4,-0.5) {HOMEY -- Sprint 3};
+\node[uc] (u1) at (6.4,-1.4) {Consulter les annonces en attente};
+\node[uc] (u2) at (6.4,-2.35) {Accepter ou refuser (justification)};
+\node[uc] (u3) at (6.4,-3.3) {Gérer et suspendre les comptes};
+\node[uc] (u4) at (6.4,-4.25) {Traiter les signalements};
+\node[uc] (u5) at (6.4,-5.2) {Consulter le tableau de bord};
+\node[uc] (u6) at (6.4,-6.15) {Consulter et traiter les alertes IA};
+\umlactor{user}{(0,-4.25)}{Utilisateur}
+\umlactor{admin}{(12.9,-3.8)}{Administrateur}
+% Liens : utilisateur -> traiter les signalements
+\draw[homeygray] (0.3,-4.03) -- (u4.west);
+% Liens : administrateur -> tous les cas (bus x=10.3)
+\draw[homeygray] (12.6,-3.58) -- (10.3,-3.58);
+\draw[homeygray] (10.3,-1.4) -- (10.3,-6.15);
+\foreach \y/\n in {-1.4/u1,-2.35/u2,-3.3/u3,-4.25/u4,-5.2/u5,-6.15/u6} { \draw[homeygray] (10.3,\y) -- (\n.east); }
+\end{tikzpicture}}
+\caption{Diagramme de cas d'utilisation du Sprint 3}
+\label{fig:uc-s3}
+\end{figure}
+
+Les tableaux~\ref{tab:uc-s3-moderation} et \ref{tab:uc-s3-alerte} décrivent les cas d'utilisation principaux.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Modérer une annonce \\
+\midrule
+\textbf{Acteur} & Administrateur \\
+\textbf{Pré-condition} & L'administrateur est connecté ; au moins une annonce est en attente. \\
+\textbf{Post-condition} & L'annonce est active ou refusée ; une décision de modération est enregistrée. \\
+\textbf{Scénario nominal} & 1. L'administrateur ouvre la page \og Pending listings\fg{} . \newline
+2. Le système affiche la liste des annonces en attente et le dossier de l'annonce sélectionnée : photos, caractéristiques, score de qualité et alertes détectées. \newline
+3. L'administrateur choisit \og Accepter\fg{} ou \og Refuser\fg{} et saisit une justification. \newline
+4. Le système vérifie que la justification est présente, met le statut à jour et crée une décision de modération liée à l'administrateur. \newline
+5. L'annonce acceptée devient visible dans la recherche ; l'annonce refusée apparaît comme refusée dans l'espace du propriétaire. \\
+\textbf{Scénario alternatif} & Le système refuse la décision si la justification est vide, si la décision est invalide ou si l'annonce n'existe pas. Un utilisateur non administrateur reçoit une erreur d'accès (403). \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Modérer une annonce\fg{} }
+\label{tab:uc-s3-moderation}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Traiter une alerte IA \\
+\midrule
+\textbf{Acteur} & Administrateur \\
+\textbf{Pré-condition} & Une alerte (prix inhabituel ou incohérence) est enregistrée. \\
+\textbf{Post-condition} & L'alerte change de statut et, si elle est vérifiée, l'administrateur qui l'a traitée est conservé. \\
+\textbf{Scénario nominal} & 1. L'administrateur ouvre la page \og AI alerts\fg{} . \newline
+2. Le système liste les alertes triées par gravité avec le logement concerné et le message \og Prix potentiellement inhabituel — vérification recommandée\fg{} . \newline
+3. L'administrateur ouvre le logement, examine l'écart entre le prix demandé et le prix estimé. \newline
+4. Il choisit \og Start review\fg{} , \og Request changes\fg{} ou \og Resolve\fg{} . \newline
+5. Le système enregistre le nouveau statut (en revue, à vérifier ou vérifié). \\
+\textbf{Scénario alternatif} & Une action non autorisée ou un statut invalide renvoie une erreur 400 ; l'accès reste réservé aux administrateurs. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Traiter une alerte IA\fg{} }
+\label{tab:uc-s3-alerte}
+\end{table}
+
+\section{Conception}
+\subsection{Diagrammes de séquence}
+La figure~\ref{fig:seq-s3-moderation} décrit la modération d'une annonce.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (a) at (0,0) {Administrateur};
+\node[pbox] (fe) at (4.2,0) {Frontend React};
+\node[pbox] (api) at (8.4,0) {API Django};
+\node[pbox] (db) at (12.6,0) {PostgreSQL};
+\foreach \n in {a,fe,api,db} { \draw[dashed, homeygray] (\n.south) -- ++(0,-8.7); }
+\seqmsg{a}{fe}{0.9}{ouvre la file des annonces en attente}
+\seqmsg{fe}{api}{1.7}{GET /admin/annonces/en-attente/ (JWT admin)}
+\seqmsg{api}{db}{2.5}{lit les annonces au statut \og en\_attente\fg{} }
+\seqret{db}{api}{3.3}{annonces + analyses IA}
+\seqmsg{api}{fe}{4.1}{200 : dossier de modération}
+\seqmsg{a}{fe}{4.9}{saisit la décision et la justification}
+\seqmsg{fe}{api}{5.7}{POST /admin/annonces/\{id\}/decision/}
+\seqmsg{api}{db}{6.5}{crée ModerationDecision et met à jour le statut}
+\seqret{db}{api}{7.3}{décision enregistrée}
+\seqmsg{api}{fe}{8.1}{201 : décision + statut}
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Modérer une annonce\fg{} }
+\label{fig:seq-s3-moderation}
+\end{figure}
+
+La figure~\ref{fig:seq-s3-suspension} décrit la suspension d'un compte utilisateur.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (a) at (0,0) {Administrateur};
+\node[pbox] (fe) at (4.2,0) {Frontend React};
+\node[pbox] (api) at (8.4,0) {API Django};
+\node[pbox] (db) at (12.6,0) {PostgreSQL};
+\foreach \n in {a,fe,api,db} { \draw[dashed, homeygray] (\n.south) -- ++(0,-5.6); }
+\seqmsg{a}{fe}{0.9}{choisit \og Suspendre\fg{} sur un compte}
+\seqmsg{fe}{api}{1.7}{POST /admin/utilisateurs/\{id\}/suspension/}
+\seqmsg{api}{db}{2.5}{vérifie que la cible n'est pas l'admin lui-même}
+\seqmsg{api}{db}{3.3}{is\_suspended = vrai ; is\_active = faux}
+\seqret{db}{api}{4.1}{compte mis à jour}
+\seqmsg{api}{fe}{4.9}{200 : état de suspension}
+\node[draw=homeygray, dashed, rounded corners=2pt, inner sep=3pt, font=\scriptsize, text width=5.4cm, align=left, anchor=west] at (13.2,-5.0) {Un compte suspendu ne peut plus se connecter ni publier. La réactivation remet is\_active à vrai.};
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Suspendre un compte utilisateur\fg{} }
+\label{fig:seq-s3-suspension}
+\end{figure}
+
+\subsection{Diagramme de classes}
+La figure~\ref{fig:cls-s3} présente les classes ajoutées pour la modération, les signalements et les alertes.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\umlclass{log}{at (0,0)}{%
+\textbf{Logement} \\ \hline
++ id : entier \\ + titre : texte \\ + prix : entier \\ + statut : \ldots \\ + vues : entier}
+\umlclass{mod}{at (-4.6,3.6)}{%
+\textbf{ModerationDecision} \\ \hline
++ id : entier \\ + decision : accepte | refuse \\ + justification : texte \\ + created\_at : date}
+\umlclass{alert}{at (5.0,4.0)}{%
+\textbf{AnomalyFlag} \\ \hline
++ id : entier \\ + prix\_predit : entier \\ + ecart\_pct : réel \\ + message : texte \\ + statut : a\_verifier | en\_revue \\ + statut : valide \\ + traite\_par : utilisateur \\ + created\_at : date}
+\umlclass{sig}{at (-5.9,-2.1)}{%
+\textbf{Signalement} \\ \hline
++ id : entier \\ + cible\_type : annonce | compte \\ + cible\_id : entier \\ + motif : texte \\ + statut : nouveau | traite \\ + traite\_par : utilisateur \\ + created\_at : date}
+\draw[thick, homeydark] (mod.south) -- ++(0,-0.45) -| node[pos=0.12, above, font=\tiny]{0..*} node[pos=0.93, right, font=\tiny]{1} (log.north);
+\draw[thick, homeydark] (alert.south) -- ++(0,-0.45) -| node[pos=0.12, above, font=\tiny]{0..*} node[pos=0.92, left, font=\tiny]{1} (log.north east);
+\node[font=\scriptsize, text=homeygray, text width=6.2cm, align=left] at (5.3,-2.6) {Un signalement cible une annonce ou un compte. Un utilisateur non administrateur ne peut ni modérer ni traiter les alertes.};
+\end{tikzpicture}}
+\caption{Diagramme de classes du Sprint 3}
+\label{fig:cls-s3}
+\end{figure}
+
+\subsection{Diagramme d'états-transitions d'une annonce}
+Le cycle de vie d'une annonce est présenté dans la figure~\ref{fig:etats-s3}. Il relie les actions du propriétaire (créer, soumettre, archiver, marquer comme loué) aux décisions de l'administrateur.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+  st/.style={rectangle, rounded corners=3pt, draw=homeydark, thick, fill=homeysage, font=\scriptsize,
+    minimum width=1.75cm, minimum height=0.65cm, inner sep=3pt},
+  init/.style={circle, draw=homeydark, fill=homeydark, minimum size=0.22cm, inner sep=0pt}
+]
+\node[init] (start) at (-0.8,0) {};
+\node[st] (brouillon) at (1.2,0) {Brouillon};
+\node[st] (attente) at (4.2,0) {En attente};
+\node[st, fill=homeysage!70] (actif) at (7.6,0.9) {Actif};
+\node[st, fill=orange!10] (refuse) at (7.6,-0.9) {Refusé};
+\node[st] (loue) at (10.8,0.9) {Loué};
+\node[st, fill=homeycream] (archive) at (10.8,-0.9) {Archivé};
+\draw[arrow] (start) -- (brouillon);
+\draw[arrow] (brouillon) -- node[above, font=\tiny]{soumettre} (attente);
+\draw[arrow] (attente) -- node[above, font=\tiny, sloped]{accepter} (actif);
+\draw[arrow] (attente) -- node[below, font=\tiny, sloped]{refuser} (refuse);
+\draw[arrow] (actif) -- node[above, font=\tiny]{marquer loué} (loue);
+\draw[arrow] (actif) -- node[below, font=\tiny, sloped]{archiver} (archive);
+\draw[arrow] (refuse) -- node[below, font=\tiny, align=center]{archiver\\ou corriger} (archive);
+\node[circle, draw=homeydark, thick, minimum size=0.3cm, inner sep=0pt] (fin) at (7.0,-2.6) {};
+\node[circle, draw=homeydark, fill=homeydark, minimum size=0.15cm, inner sep=0pt] at (7.0,-2.6) {};
+\draw[arrow] (brouillon.south) -- ++(0,-1.8) -| node[below, font=\tiny, pos=0.25]{supprimer} (fin.north);
+\node[font=\scriptsize, text=homeygray, align=center] at (5.2,-3.15) {Seules les annonces \og Actif\fg{} apparaissent dans la recherche publique.};
+\end{tikzpicture}}
+\caption{Diagramme d'états-transitions d'une annonce}
+\label{fig:etats-s3}
+\end{figure}
+
+\section{Interfaces}
+\paragraph{Tableau de bord d'administration.}
+La figure~\ref{fig:ui-admin-dashboard} présente le tableau de bord de l'administrateur : nombre d'annonces en attente, publiées, comptes, alertes IA ouvertes, qualité moyenne, activité de la plateforme, file de vérification et signaux IA.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{admin-dashboard.jpg}
+\caption{Tableau de bord de l'administration}
+\label{fig:ui-admin-dashboard}
+\end{figure}
+
+\paragraph{File de modération.}
+La figure~\ref{fig:ui-admin-pending} montre la page \og Pending listings\fg{} . À gauche, la liste des annonces en attente ; à droite, le dossier complet de l'annonce sélectionnée : photos, caractéristiques, score de qualité IA et alertes détectées, avec les boutons d'acceptation et de refus.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{admin-pending.jpg}
+\caption{Interface \og Pending listings\fg{} : vérification d'une annonce}
+\label{fig:ui-admin-pending}
+\end{figure}
+
+\paragraph{Alertes IA.}
+La figure~\ref{fig:ui-admin-alerts} présente la page \og AI alerts\fg{} : chaque alerte indique le logement, le message non accusateur, l'écart estimé et les actions disponibles (demander une revue, demander des modifications, résoudre).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{admin-alerts.jpg}
+\caption{Interface \og AI alerts\fg{} : file des prix inhabituels}
+\label{fig:ui-admin-alerts}
+\end{figure}
+
+\paragraph{Gestion des utilisateurs.}
+La figure~\ref{fig:ui-admin-users} montre la page \og Users\fg{} : liste des comptes, rôle, état de vérification ou de suspension, et actions de suspension ou de réactivation.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{admin-users.jpg}
+\caption{Interface \og Users\fg{} : gestion des comptes}
+\label{fig:ui-admin-users}
+\end{figure}
+
+\section{Conclusion}
+Ce sprint a doté HOMEY d'un véritable dispositif de confiance : modération des annonces avec justification, gestion et suspension des comptes, signalements, tableau de bord et file d'alertes IA. L'administrateur dispose d'une vue complète de l'activité de la plateforme. Les analyses produites lors de la soumission d'une annonce (prix estimé, incohérences, score de qualité) sont directement exploitées dans le dossier de modération, ce qui prépare le Sprint 4 centré sur l'intelligence artificielle.

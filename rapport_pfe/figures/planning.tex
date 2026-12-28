@@ -1,0 +1,25 @@
+% Planning des six sprints sur douze semaines
+\begin{tikzpicture}[x=1.15cm,y=1cm,font=\scriptsize]
+% Grille des semaines
+\foreach \w in {1,...,13} {
+  \draw[homeygray!25] (\w-1,0.2) -- (\w-1,-4.9);
+  \node[font=\tiny, text=homeygray] at (\w-0.5,0.55) {S\w};
+}
+\foreach \r in {1,...,6} { \node[left, font=\tiny] at (-0.08, -0.35-0.72*\r) {Sprint \r}; }
+% Barres
+\draw[homeygreen, line width=9pt] (0,-0.35) -- (2,-0.35);
+\node[right, font=\tiny] at (1.0,-0.78) {Fondations, authentification \& profils};
+\draw[homeygreen!85, line width=9pt] (2,-1.07) -- (4,-1.07);
+\node[right, font=\tiny, fill=white, inner sep=1pt] at (3,-1.07) {Gestion \& recherche des logements};
+\draw[homeygreen!70, line width=9pt] (4,-1.79) -- (6,-1.79);
+\node[right, font=\tiny, fill=white, inner sep=1pt] at (5,-1.79) {Administration \& validation};
+\draw[homeygreen!55, line width=9pt] (6,-2.51) -- (8,-2.51);
+\node[right, font=\tiny, fill=white, inner sep=1pt] at (7,-2.51) {IA \& recherche intelligente};
+\draw[homeygold, line width=9pt] (8,-3.23) -- (10,-3.23);
+\node[right, font=\tiny, fill=white, inner sep=1pt] at (9,-3.23) {Colocation, matching \& communication};
+\draw[homeyterra, line width=9pt] (10,-3.95) -- (12,-3.95);
+\node[right, font=\tiny, fill=white, inner sep=1pt] at (11,-3.95) {IA avancée, monétisation, qualité \& déploiement};
+% Axe
+\draw[->, thick, homeydark] (0,-4.75) -- (12.15,-4.75) node[right, font=\tiny] {semaines};
+\foreach \w in {1,...,12} { \draw[homeydark] (\w,-4.7) -- (\w,-4.8); }
+\end{tikzpicture}

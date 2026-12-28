@@ -142,6 +142,7 @@ export const mapApiListing = (l: ApiListing): Listing => {
     photos: photos.length ? photos : [fallback],
     ownerId: String(l.proprietaire),
     status: statusOf(l.statut),
+    rented: l.statut === 'loue',
     createdAt: (l.created_at ?? '').slice(0, 10),
     description: l.description,
     amenities: (l.equipements ?? []).map(amenityLabel),
@@ -318,6 +319,7 @@ interface AppState {
   addListing: (input: Partial<Listing> & { title: string; rent: number }) => Promise<string>
   updateListing: (id: string, patch: Partial<Listing>) => Promise<void>
   setListingStatus: (id: string, status: ListingStatus) => Promise<void>
+  setListingRented: (id: string, rented: boolean) => Promise<void>
   startConversation: (userId: string, listingId?: string, text?: string) => Promise<string>
   sendMessage: (conversationId: string, text: string) => void
   markConversationRead: (conversationId: string) => void
@@ -348,10 +350,15 @@ const emptyState = {
   lastSearch: '',
 }
 
+// Jeton de chargement : une réponse d'hydratation lancée pour un ancien
+// utilisateur ne doit jamais écraser l'état du nouvel utilisateur connecté.
+let hydrateToken = 0
+
 export const useDemo = create<AppState>()((set, get) => ({
   ...emptyState,
 
   hydrate: async () => {
+    const token = ++hydrateToken
     set({ loading: true, error: '' })
     const tokens = useAuthStore.getState().tokens
     let me: ApiUser | null = null
@@ -494,6 +501,7 @@ export const useDemo = create<AppState>()((set, get) => ({
       createdAt: r.created_at.slice(0, 10),
     }))
 
+    if (token !== hydrateToken) return
     let alerts: AiAlert[] = []
     if (role === 'admin') {
       const [anomaliesRes, incoherencesRes, usersRes] = await Promise.all([
@@ -547,6 +555,7 @@ export const useDemo = create<AppState>()((set, get) => ({
       ;(usersRes?.data.results ?? []).forEach((u) => addUser(mapUser(u)))
     }
 
+    if (token !== hydrateToken) return
     set({
       ready: true,
       loading: false,
@@ -584,6 +593,7 @@ export const useDemo = create<AppState>()((set, get) => ({
     const currentId = get().currentUserId
     if (!currentId) return
     const { data } = await backend.conversations()
+    if (get().currentUserId !== currentId) return
     // Ajoute les nouveaux participants (ex. propriétaire d'une conversation
     // de groupe) pour que leur nom et leur avatar s'affichent.
     const users = get().users.slice()
@@ -611,8 +621,10 @@ export const useDemo = create<AppState>()((set, get) => ({
   },
 
   refreshNotifications: async () => {
-    if (!get().currentUserId) return
+    const currentId = get().currentUserId
+    if (!currentId) return
     const { data } = await backend.notifications(true)
+    if (get().currentUserId !== currentId) return
     set({
       notifications: data.notifications.map((n) => ({
         id: String(n.id),
@@ -625,8 +637,10 @@ export const useDemo = create<AppState>()((set, get) => ({
   },
 
   refreshRequests: async () => {
-    if (!get().currentUserId) return
+    const currentId = get().currentUserId
+    if (!currentId) return
     const { data } = await backend.requests()
+    if (get().currentUserId !== currentId) return
     set({
       requests: data.map((r) => ({
         id: String(r.id),
@@ -676,6 +690,10 @@ export const useDemo = create<AppState>()((set, get) => ({
   login: async (email, password) => {
     try {
       const { data } = await backend.login(email.trim(), password)
+      // Efface les données de l'utilisateur précédent avant de charger les
+      // nouvelles : aucune page ne montre l'interface de l'ancien compte.
+      hydrateToken += 1
+      set({ ...emptyState, ready: true, users: [], listings: [] })
       useAuthStore.getState().setAuth(data.user as never, {
         access: data.access,
         refresh: data.refresh,
@@ -692,8 +710,10 @@ export const useDemo = create<AppState>()((set, get) => ({
   },
 
   logout: () => {
+    hydrateToken += 1
     useAuthStore.getState().logout()
     set({ ...emptyState, ready: true })
+    document.body.style.overflow = ''
     void get().hydrate()
   },
 
@@ -752,7 +772,10 @@ export const useDemo = create<AppState>()((set, get) => ({
   },
 
   setPrefs: async (patch) => {
+    // Le visiteur peut chercher des colocataires sans compte : ses filtres
+    // restent locaux et aucun appel authentifié n'est envoyé.
     set((s) => ({ prefs: { ...s.prefs, ...patch } }))
+    if (!get().currentUserId) return
     await backend.updatePrefs(prefsPayload(patch)).catch(() => undefined)
     await get().refreshListings().catch(() => undefined)
   },
@@ -866,6 +889,11 @@ export const useDemo = create<AppState>()((set, get) => ({
     } finally {
       await get().refreshListings().catch(() => undefined)
     }
+  },
+
+  setListingRented: async (id, rented) => {
+    await backend.updateListing(id, { statut: rented ? 'loue' : 'actif' })
+    await get().refreshListings().catch(() => undefined)
   },
 
   startConversation: async (userId, listingId, text) => {

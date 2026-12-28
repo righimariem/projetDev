@@ -245,10 +245,13 @@ def profil_de_groupe(membres) -> tuple[ProfilGroupe, dict]:
         raise ValueError('Groupe sans membre')
 
     budget_total = sum(p.budget_max or 0 for p in profils)
-    villes = {p.ville.strip().lower() for p in profils if p.ville}
-    ville = next(iter(villes)) if len(villes) == 1 else ''
+    villes_uniques = {p.ville.strip() for p in profils if p and p.ville and p.ville.strip()}
+    villes = sorted(villes_uniques)
+    ville = villes[0] if len(villes) == 1 else ''
     chambres = max([p.chambres_souhaitees for p in profils if p.chambres_souhaitees] or [None])
     surface = max([p.surface_min for p in profils if p.surface_min] or [None])
+    meubles = {bool(p.meuble) for p in profils}
+    meuble = next(iter(meubles)) if len(meubles) == 1 else None
 
     equips: set[str] | None = None
     for p in profils:
@@ -259,6 +262,8 @@ def profil_de_groupe(membres) -> tuple[ProfilGroupe, dict]:
         budget_min=None,
         budget_max=budget_total or None,
         ville=ville,
+        villes=villes,
+        meuble=meuble,
         quartier='',
         chambres_souhaitees=chambres,
         surface_min=surface,

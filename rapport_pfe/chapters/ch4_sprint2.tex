@@ -1,0 +1,334 @@
+% =====================================================================
+%  Chapitre 4 — Sprint 2 : Gestion et recherche des logements
+% =====================================================================
+\chapter{Sprint 2 : Gestion et recherche des logements}
+\minitoc
+
+\section{Introduction}
+Après la mise en place des comptes et des rôles, le deuxième sprint se concentre sur le cœur fonctionnel de la plateforme : les annonces de logements et leur recherche. Le propriétaire crée et gère ses annonces, ajoute des photos et les soumet à validation. Le visiteur consulte les logements publiés, les filtre selon plusieurs critères (F1) et contacte un propriétaire pour demander une visite. Ce sprint introduit également les favoris, la pagination et le tri des résultats.
+
+\section{Backlog du sprint}
+Le backlog du Sprint 2 est présenté dans le tableau~\ref{tab:backlog-s2}.
+
+{\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}p{1.1cm}p{5.1cm}p{1.5cm}p{5.6cm}@{}}
+\caption{Backlog du Sprint 2}
+\label{tab:backlog-s2}\\
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r@{}}{\itshape suite page suivante} \\
+\endfoot
+\bottomrule
+\endlastfoot
+US2.1 & En tant que propriétaire, je veux créer une annonce avec toutes ses caractéristiques. & 2.1.A \newline 2.1.B \newline 2.1.C & Modéliser \texttt{Logement} et les équipements. \newline Développer le formulaire de création d'annonce. \newline Tester la création et la validation des champs. \\
+US2.2 & En tant que propriétaire, je veux ajouter plusieurs photos à mon annonce. & 2.2.A \newline 2.2.B \newline 2.2.C & Modéliser \texttt{Photo} et créer l'endpoint d'envoi. \newline Intégrer l'envoi des photos dans le formulaire. \newline Tester l'envoi et la suppression des photos. \\
+US2.3 & En tant que propriétaire, je veux modifier mon annonce afin de maintenir ses informations à jour. & 2.3.A \newline 2.3.B \newline 2.3.C & Développer la mise à jour de l'annonce. \newline Ajouter la page d'édition. \newline Tester la modification et les droits. \\
+US2.4 & En tant que propriétaire, je veux supprimer ou archiver une annonce. & 2.4.A \newline 2.4.B & Permettre la suppression et le changement de statut (archivé, brouillon). \newline Tester la suppression et l'archivage. \\
+US2.5 & En tant que propriétaire, je veux consulter mes annonces et leur statut. & 2.5.A \newline 2.5.B & Exposer \texttt{/logements/?mes=1}. \newline Développer la page \og My listings\fg{} avec filtre par statut. \\
+US2.6 & En tant que propriétaire, je veux soumettre mon annonce à validation. & 2.6.A \newline 2.6.B \newline 2.6.C & Créer l'action \texttt{/logements/\{id\}/submit/}. \newline Mettre le statut en attente et notifier les administrateurs. \newline Tester la soumission et le contrôle du propriétaire. \\
+US2.7 & En tant que propriétaire, je veux marquer un logement comme loué. & 2.7.A \newline 2.7.B & Permettre le passage au statut \og loué\fg{} (et sortie de la recherche). \newline Tester le retrait de l'annonce des résultats publics. \\
+US3.1 & En tant que visiteur, je veux consulter les logements publiés. & 3.1.A \newline 3.1.B & Développer le ViewSet public des annonces actives. \newline Développer la page \og Explore properties\fg{} . \\
+US3.2 & En tant que visiteur, je veux consulter les détails d'un logement. & 3.2.A \newline 3.2.B & Exposer la fiche détaillée et compter les vues. \newline Développer la page de détail avec galerie et informations. \\
+US3.3 & En tant qu'utilisateur, je veux rechercher des logements avec plusieurs filtres (F1). & 3.3.A \newline 3.3.B \newline 3.3.C & Développer le filtre \texttt{LogementFilter} (ville, quartier, type, prix, chambres, surface, équipements, disponibilité, caution). \newline Intégrer les filtres dans l'interface. \newline Tester les filtres simples et combinés. \\
+US3.4 & En tant qu'utilisateur, je veux trier et paginer les résultats. & 3.4.A \newline 3.4.B & Configurer l'ordre (prix, surface, chambres, date) et la pagination (12 par page). \newline Ajouter le tri et la pagination dans l'interface. \\
+US3.5 & En tant qu'utilisateur connecté, je veux gérer mes favoris. & 3.5.A \newline 3.5.B \newline 3.5.C & Modéliser \texttt{Favori} et l'action de bascule. \newline Ajouter le bouton favori sur les cartes et la fiche. \newline Tester l'isolation des favoris par utilisateur. \\
+US3.6 & En tant que locataire, je veux contacter un propriétaire et demander une visite. & 3.6.A \newline 3.6.B \newline 3.6.C & Modéliser \texttt{DemandeVisite} et créer la conversation directe. \newline Développer la fenêtre \og Request a visit\fg{} . \newline Tester la création de la demande et de la conversation. \\
+\end{longtable}}
+
+\section{Spécifications fonctionnelles}
+\subsection{Classification des cas d'utilisation par acteur}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} \\
+\midrule
+Visiteur & Consulter les annonces, rechercher avec des filtres, trier et paginer, consulter la fiche détaillée. \\
+\addlinespace
+Locataire & Consulter et rechercher, ajouter ou retirer des favoris, contacter un propriétaire, demander une visite. \\
+\addlinespace
+Propriétaire & Créer, modifier, supprimer ou archiver une annonce, ajouter des photos, soumettre à validation, consulter ses annonces et leur statut, marquer un logement comme loué. \\
+\bottomrule
+\end{tabularx}
+\caption{Classification des cas d'utilisation du Sprint 2}
+\label{tab:uc-s2}
+\end{table}
+
+\subsection{Étude des cas d'utilisation}
+Le diagramme de cas d'utilisation du Sprint 2 est présenté dans la figure~\ref{fig:uc-s2}.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[uc/.style={draw=homeydark, fill=white, ellipse, minimum width=5.2cm, minimum height=0.64cm, inner sep=2pt, font=\scriptsize}]
+\draw[draw=homeygreen, fill=homeycream, rounded corners=4pt] (1.4,-0.1) rectangle (15.0,-7.3);
+\node[font=\small\bfseries, text=homeygreen] at (8.2,-0.5) {HOMEY -- Sprint 2};
+% Colonne gauche (visiteur et locataire)
+\node[uc] (g1) at (5.2,-1.4) {Consulter les annonces};
+\node[uc] (g2) at (5.2,-2.3) {Rechercher (F1)};
+\node[uc] (g3) at (5.2,-3.2) {Consulter une fiche détaillée};
+\node[uc] (g4) at (5.2,-4.1) {Gérer ses favoris};
+\node[uc] (g5) at (5.2,-5.0) {Contacter et demander une visite};
+% Colonne droite (propriétaire)
+\node[uc] (d1) at (11.3,-1.4) {Créer une annonce};
+\node[uc] (d2) at (11.3,-2.3) {Ajouter des photos};
+\node[uc] (d3) at (11.3,-3.2) {Modifier ou archiver};
+\node[uc] (d4) at (11.3,-4.1) {Soumettre à validation};
+\node[uc] (d5) at (11.3,-5.0) {Consulter ses annonces};
+% Acteurs
+\umlactor{visiteur}{(0,-2.3)}{Visiteur}
+\umlactor{locataire}{(0,-4.3)}{Locataire}
+\umlactor{prop}{(16.3,-3.2)}{Propriétaire}
+% Liens visiteur (bus x=2.0)
+\draw[homeygray] (0.3,-2.08) -- (2.0,-2.08);
+\draw[homeygray] (2.0,-1.4) -- (2.0,-3.2);
+\draw[homeygray] (2.0,-1.4) -- (g1.west);
+\draw[homeygray] (2.0,-2.3) -- (g2.west);
+\draw[homeygray] (2.0,-3.2) -- (g3.west);
+% Liens locataire (bus x=1.7)
+\draw[homeygray] (0.3,-4.08) -- (1.7,-4.08);
+\draw[homeygray] (1.7,-3.2) -- (1.7,-5.0);
+\draw[homeygray] (1.7,-3.2) -- (g3.west);
+\draw[homeygray] (1.7,-4.1) -- (g4.west);
+\draw[homeygray] (1.7,-5.0) -- (g5.west);
+% Liens propriétaire (bus x=14.7)
+\draw[homeygray] (16.0,-2.98) -- (14.7,-2.98);
+\draw[homeygray] (14.7,-1.4) -- (14.7,-5.0);
+\draw[homeygray] (14.7,-1.4) -- (d1.east);
+\draw[homeygray] (14.7,-2.3) -- (d2.east);
+\draw[homeygray] (14.7,-3.2) -- (d3.east);
+\draw[homeygray] (14.7,-4.1) -- (d4.east);
+\draw[homeygray] (14.7,-5.0) -- (d5.east);
+\node[font=\scriptsize, align=center, text=homeygray] at (8.1,-6.5)
+  {Le propriétaire soumet ses annonces ; l'administrateur les valide (Sprint 3).\\ Seules les annonces actives sont visibles publiquement.};
+\end{tikzpicture}}
+\caption{Diagramme de cas d'utilisation du Sprint 2}
+\label{fig:uc-s2}
+\end{figure}
+
+Les tableaux~\ref{tab:uc-s2-recherche}, \ref{tab:uc-s2-annonce} et \ref{tab:uc-s2-visite} décrivent les cas d'utilisation principaux.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Rechercher un logement (F1) \\
+\midrule
+\textbf{Acteur} & Visiteur ou utilisateur connecté \\
+\textbf{Pré-condition} & Aucune pour la consultation publique. \\
+\textbf{Post-condition} & La liste des logements correspondant aux critères est affichée. \\
+\textbf{Scénario nominal} & 1. L'utilisateur ouvre la page \og Explore properties\fg{} . \newline
+2. Il choisit une ville, un budget, un type de bien, un nombre de chambres, des équipements ou une date de disponibilité. \newline
+3. Il peut cocher \og Include deposit\fg{} pour inclure la caution dans le plafond du budget. \newline
+4. Le frontend envoie les critères à \texttt{/api/v1/logements/}. \newline
+5. Le système filtre les annonces actives, les trie (annonces mises en avant puis plus récentes) et renvoie une page de 12 résultats. \newline
+6. L'interface affiche les cartes avec le score de compatibilité et le prix. \\
+\textbf{Scénario alternatif} & Si aucun logement ne correspond, le système affiche un message et propose de modifier les filtres. Si la ville ou la surface est invalide, le filtre est ignoré ou une erreur est renvoyée. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Rechercher un logement (F1)\fg{} }
+\label{tab:uc-s2-recherche}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Publier et soumettre une annonce \\
+\midrule
+\textbf{Acteur} & Propriétaire \\
+\textbf{Pré-condition} & Le propriétaire est connecté et son compte n'est pas suspendu. \\
+\textbf{Post-condition} & L'annonce existe au statut \og en attente de validation\fg{} et l'administrateur est notifié. \\
+\textbf{Scénario nominal} & 1. Le propriétaire ouvre \og Add Property\fg{} . \newline
+2. Il renseigne les informations générales : titre, type, ville, quartier, loyer, surface, chambres, salles de bain, cautionnement en mois de loyer. \newline
+3. Il ajoute des photos et des équipements. \newline
+4. Il rédige la description (ou utilise la description assistée, Sprint 6) puis valide. \newline
+5. Le système crée l'annonce, calcule le dépôt (loyer $\times$ nombre de mois), passe le statut à \og en attente\fg{} et lance l'analyse IA. \newline
+6. Les administrateurs reçoivent une notification \og Nouvelle annonce à vérifier\fg{} . \\
+\textbf{Scénario alternatif} & Le système refuse la création si le loyer ou la surface n'est pas positif, si le cautionnement sort de l'intervalle 0 à 12 mois, ou si le propriétaire a atteint la limite de son plan (3 annonces en gratuit, illimité en Pro). \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Publier et soumettre une annonce\fg{} }
+\label{tab:uc-s2-annonce}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Demander une visite \\
+\midrule
+\textbf{Acteur} & Locataire \\
+\textbf{Pré-condition} & Le locataire est connecté et l'annonce est active. \\
+\textbf{Post-condition} & Une demande de visite est créée, une conversation directe est ouverte et le propriétaire est notifié. \\
+\textbf{Scénario nominal} & 1. Le locataire ouvre la fiche d'un logement et clique sur \og Contact owner\fg{} . \newline
+2. La fenêtre \og Request a visit\fg{} s'ouvre : date d'emménagement, message prérempli. \newline
+3. Le locataire envoie la demande. \newline
+4. Le système ouvre (ou réutilise) la conversation directe avec le propriétaire, crée la demande de visite et notifie le propriétaire. \newline
+5. Le locataire est redirigé vers la conversation. \\
+\textbf{Scénario alternatif} & La demande est refusée si l'annonce n'est plus active, si le message est vide ou si l'utilisateur n'est pas un locataire. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Demander une visite\fg{} }
+\label{tab:uc-s2-visite}
+\end{table}
+
+\section{Conception}
+\subsection{Diagrammes de séquence}
+La figure~\ref{fig:seq-s2-recherche} présente le déroulement d'une recherche multicritères.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Visiteur};
+\node[pbox] (fe) at (4.0,0) {Frontend React};
+\node[pbox] (api) at (8.0,0) {API Django};
+\node[pbox] (db) at (12.2,0) {PostgreSQL};
+\foreach \n in {u,fe,api,db} { \draw[dashed, homeygray] (\n.south) -- ++(0,-5.6); }
+\seqmsg{u}{fe}{0.9}{choisit les filtres et lance la recherche}
+\seqmsg{fe}{api}{1.7}{GET /api/v1/logements/?ville=\ldots\&prix\_max=\ldots}
+\seqmsg{api}{db}{2.5}{filtre les annonces actives (LogementFilter)}
+\seqret{db}{api}{3.3}{page de 12 logements triés}
+\seqmsg{api}{fe}{4.1}{200 : résultats + score + prix par m\textsuperscript{2}}
+\seqmsg{fe}{u}{4.9}{affiche les cartes (F1)}
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Rechercher un logement (F1)\fg{} }
+\label{fig:seq-s2-recherche}
+\end{figure}
+
+La publication d'une annonce et sa soumission à validation sont décrites dans la figure~\ref{fig:seq-s2-annonce}.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Propriétaire};
+\node[pbox] (fe) at (4.0,0) {Frontend React};
+\node[pbox] (api) at (8.0,0) {API Django};
+\node[pbox] (db) at (12.2,0) {PostgreSQL};
+\node[pbox] (ia) at (15.8,0) {Module IA};
+\foreach \n in {u,fe,api,db,ia} { \draw[dashed, homeygray] (\n.south) -- ++(0,-7.1); }
+\seqmsg{u}{fe}{0.9}{remplit le formulaire et ajoute les photos}
+\seqmsg{fe}{api}{1.7}{POST /api/v1/logements/ (JWT)}
+\seqmsg{api}{db}{2.5}{crée Logement (statut = en\_attente) et Photo}
+\seqmsg{api}{ia}{3.3}{analyse de l'annonce (prix, incohérences, qualité)}
+\seqmsg{api}{db}{4.1}{enregistre AnnonceAnalyse et notification admin}
+\seqret{db}{api}{4.9}{analyse enregistrée}
+\seqmsg{api}{fe}{5.7}{201 : annonce créée}
+\seqmsg{fe}{u}{6.5}{confirmation et redirection vers \og My listings\fg{} }
+\node[draw=homeygray, dashed, rounded corners=2pt, inner sep=3pt, font=\scriptsize, text width=3.5cm, align=left] at (13.8,-8.3) {Limite du plan gratuit : 3 annonces non archivées (Pro : illimité).};
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Publier et soumettre une annonce\fg{} }
+\label{fig:seq-s2-annonce}
+\end{figure}
+
+\subsection{Diagramme de classes}
+La figure~\ref{fig:cls-s2} regroupe les classes liées aux annonces, aux photos, aux équipements, aux favoris et aux demandes de visite.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\umlclass{log}{at (0,0)}{%
+\textbf{Logement} \\ \hline
++ id : entier \\ + titre, description : texte \\ + type : appartement | maison \\ + type : chambre | studio \\ + ville, quartier : texte \\ + surface : entier (m\textsuperscript{2}) \\ + chambres, sdb : entier \\ + prix : entier (DT/mois) \\ + meuble, near\_metro, quiet : booléen \\ + deposit : entier \\ + deposit\_mois : 0..12 \\ + etat : neuf | bon | a\_renover \\ + disponible\_de, disponible\_jusqua : date \\ + statut : brouillon | en\_attente | actif \\ + statut : refuse | loue | archive \\ + vues : entier \\ + reference : texte}
+\umlclassrel{eq}{above left=0.2cm and 1.4cm of log.north west, anchor=south east}{%
+\textbf{Equipement} \\ \hline
++ id : entier \\ + nom : texte (unique)}
+\umlclassrel{photo}{below left=0.2cm and 1.4cm of log.south west, anchor=north east}{%
+\textbf{Photo} \\ \hline
++ id : entier \\ + image : fichier \\ + ordre : entier}
+\umlclassrel{fav}{above right=0.2cm and 1.4cm of log.north east, anchor=south west}{%
+\textbf{Favori} \\ \hline
++ id : entier \\ + created\_at : date}
+\umlclassrel{dv}{below right=0.2cm and 1.4cm of log.south east, anchor=north west}{%
+\textbf{DemandeVisite} \\ \hline
++ id : entier \\ + message : texte \\ + date\_souhaitee : date \\ + statut : en\_attente | acceptee | refusee \\ + created\_at : date}
+\draw[thick, homeydark] (eq.east) -- node[pos=0.25, below, font=\tiny]{0..*} node[pos=0.75, above, font=\tiny]{0..*} (log.north west);
+\draw[thick, homeydark] (photo.east) -- node[pos=0.25, above, font=\tiny]{0..*} node[pos=0.75, below, font=\tiny]{1} (log.south west);
+\draw[thick, homeydark] (fav.west) -- node[pos=0.25, above, font=\tiny]{0..*} node[pos=0.75, below, font=\tiny]{1} (log.north east);
+\draw[thick, homeydark] (dv.west) -- node[pos=0.25, above, font=\tiny]{0..*} node[pos=0.75, below, font=\tiny]{1} (log.south east);
+\node[font=\scriptsize, text=homeygray, align=center, text width=11cm] at (0,-6.6) {Un utilisateur (locataire) peut créer plusieurs favoris et plusieurs demandes de visite.};
+\end{tikzpicture}
+\caption{Diagramme de classes du Sprint 2}
+\label{fig:cls-s2}
+\end{figure}
+
+\paragraph{Choix de conception.}
+Le modèle \texttt{Logement} porte deux index combinés (\texttt{ville, prix} et \texttt{chambres, surface}) pour accélérer les filtres les plus fréquents. Le cautionnement est stocké de deux façons complémentaires : le nombre de mois (\texttt{deposit\_mois}, entre 0 et 12) et le montant correspondant (\texttt{deposit}), recalculé automatiquement à chaque changement de loyer ou de nombre de mois. Le filtre de budget peut ainsi inclure la caution : le critère devient $\text{loyer} + (\text{mois de caution} \times \text{loyer}) \leq \text{plafond}$. Les équipements sont reliés aux logements par une relation plusieurs-à-plusieurs, ce qui permet de filtrer sur tous les équipements demandés.
+
+\section{Interfaces}
+\paragraph{Page d'accueil.}
+La figure~\ref{fig:ui-home} présente la page d'accueil publique de HOMEY, avec un moteur de recherche rapide (localisation, budget, type de bien, nombre de chambres), un accès à la recherche en langage naturel et une présentation des logements recommandés.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{home.jpg}
+\caption{Page d'accueil publique de HOMEY}
+\label{fig:ui-home}
+\end{figure}
+
+\paragraph{Exploration et recherche.}
+La figure~\ref{fig:ui-explore} montre la page \og Explore properties\fg{} . Les filtres sont à gauche (localisation, budget, type, chambres, équipements), le tri et le nombre de résultats sont en haut, et chaque carte affiche le prix, les caractéristiques, la caution, le score de compatibilité et un badge \og Featured\fg{} pour les annonces mises en avant.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{explore.jpg}
+\caption{Interface \og Explore properties\fg{} : filtres et résultats}
+\label{fig:ui-explore}
+\end{figure}
+
+\paragraph{Fiche détaillée d'un logement.}
+La figure~\ref{fig:ui-detail} présente la fiche d'un logement : galerie de photos, description, caractéristiques, équipements, score de compatibilité expliqué et bouton \og Contact owner\fg{} qui ouvre la demande de visite.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{property-detail.jpg}
+\caption{Fiche détaillée d'un logement}
+\label{fig:ui-detail}
+\end{figure}
+
+\paragraph{Ajout d'une annonce.}
+La figure~\ref{fig:ui-add} montre le formulaire \og List your home\fg{} en quatre étapes : informations générales, photos et équipements, détails pratiques, description. Le cautionnement en mois de loyer et les informations de localisation y sont saisies.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{owner-add-property.jpg}
+\caption{Formulaire d'ajout d'une annonce (étape 1)}
+\label{fig:ui-add}
+\end{figure}
+
+\paragraph{Gestion des annonces du propriétaire.}
+La figure~\ref{fig:ui-owner-listings} présente la page \og My listings\fg{} . Le propriétaire retrouve ses annonces par statut (publiées, en attente, refusées, brouillons), avec le nombre de vues, de personnes intéressées et les actions de modification ou de boost.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{owner-listings.jpg}
+\caption{Interface \og My listings\fg{} du propriétaire}
+\label{fig:ui-owner-listings}
+\end{figure}
+
+\paragraph{Demandes de visite.}
+La figure~\ref{fig:ui-owner-requests} montre la page \og Requests\fg{} du propriétaire : chaque demande affiche le locataire, la date souhaitée, le message et l'annonce concernée, avec les boutons \og Accept\fg{} et \og Decline\fg{} .
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{owner-requests.jpg}
+\caption{Interface \og Requests\fg{} : demandes de visite reçues}
+\label{fig:ui-owner-requests}
+\end{figure}
+
+\section{Conclusion}
+Ce sprint a livré la gestion complète des annonces et la recherche multicritères (F1) : création, photos, soumission, modification, statuts, favoris, pagination, tri et demandes de visite. Les annonces ne sont visibles publiquement qu'après validation par un administrateur, ce qui prépare le Sprint 3 consacré à l'administration et à la modération.

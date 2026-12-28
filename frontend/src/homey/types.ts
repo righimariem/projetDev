@@ -42,6 +42,8 @@ export interface Listing {
   photos: string[]
   ownerId: string
   status: ListingStatus
+  // Disponibilité de l'annonce : disponible ou louée (status « Rented »).
+  rented?: boolean
   createdAt: string
   description: string
   amenities: string[]

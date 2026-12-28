@@ -1,0 +1,128 @@
+% =====================================================================
+%  Chapitre 1 — Présentation du cadre du projet
+% =====================================================================
+\chapter{Présentation du cadre du projet}
+\minitoc
+
+\section{Introduction}
+Ce premier chapitre situe le projet dans son contexte. Il présente d'abord le cadre dans lequel HOMEY a été réalisé, puis le contexte de la location de logements en Tunisie et les difficultés rencontrées par les locataires et les propriétaires. Il analyse ensuite les solutions existantes, met en évidence leurs limites et présente la solution que nous proposons.
+
+\section{Présentation du projet}
+HOMEY est une plateforme web de recherche de logements et de colocation, développée au sein de l'Institut Supérieur d'Informatique de Mahdia (ISIMA). Elle a été réalisée par Mayssa Chalghoum, Mariem Righi et Salma Mhadhbi dans le cadre de la matière \og Projet de Développement\fg{} (classe Ing-4-SDIAF-A, année universitaire 2026--2027). Le projet a été conduit selon la méthode Scrum, sur une durée de douze semaines réparties en six sprints de deux semaines.
+
+L'objectif du projet est de proposer une plateforme complète qui couvre le parcours de recherche de logement, de la publication d'une annonce jusqu'à la prise de contact et à la visite, en y ajoutant des fonctions d'aide à la décision fondées sur l'intelligence artificielle. La plateforme s'adresse à trois profils d'utilisateurs : le locataire, qui cherche un logement seul ou en colocation ; le propriétaire, qui publie et gère ses annonces ; et l'administrateur, qui modère le contenu et surveille l'activité de la plateforme.
+
+\section{Cadre du projet}
+\subsection{Contexte du projet}
+Le marché locatif tunisien, en particulier dans les grandes villes comme Tunis, Ariana, La Marsa, Sousse ou Sfax, se caractérise par une forte demande et une offre dispersée. Les annonces sont publiées sur plusieurs canaux : sites spécialisés, pages et groupes de réseaux sociaux, applications de petites annonces, agences immobilières et relations personnelles. Cette dispersion complique la comparaison des offres et allonge le temps de recherche.
+
+Plusieurs difficultés reviennent régulièrement :
+\begin{itemize}
+  \item \textbf{Annonces dispersées et peu structurées} : l'information est répartie entre plusieurs plateformes, avec des formats et des niveaux de détail très différents ;
+  \item \textbf{Prix difficiles à évaluer} : le locataire n'a aucun repère fiable pour savoir si un loyer est cohérent avec le bien proposé ;
+  \item \textbf{Colocation mal outillée} : trouver un colocataire compatible avec son budget, son quartier, ses horaires et ses habitudes de vie relève souvent du hasard ou du bouche-à-oreille ;
+  \item \textbf{Manque de confiance} : certaines annonces sont incomplètes, les photos manquent ou ne correspondent pas à la description ;
+  \item \textbf{Communication éclatée} : les échanges se font sur plusieurs canaux (téléphone, réseaux sociaux, messagerie), sans historique centralisé.
+\end{itemize}
+
+\subsection{Étude de l'existant}
+Afin de situer HOMEY par rapport aux solutions déjà disponibles en Tunisie, nous avons étudié trois plateformes représentatives utilisées pour la recherche de logements.
+
+\paragraph{Facebook Marketplace et les groupes de location.}
+Facebook Marketplace et les groupes consacrés à la location permettent de publier et de consulter des annonces gratuitement, avec une très large audience. Le contact est direct, par messagerie ou commentaire. En revanche, la recherche est peu efficace : il n'existe ni filtres avancés, ni structure normalisée des annonces, ni contrôle des prix. Les informations sont souvent incomplètes et les annonces se perdent dans le fil d'actualité.
+
+\paragraph{Mubawab.}
+Mubawab est un portail immobilier qui regroupe de nombreuses annonces, principalement en Tunisie. Il propose des filtres avancés (ville, type de bien, budget, nombre de pièces), des favoris et une recherche par carte. Sa force est la richesse de son catalogue. Ses limites, pour notre sujet, sont qu'il s'intéresse surtout au bien immobilier et très peu à la personne : il n'offre ni matching de colocataires, ni recommandation personnalisée expliquée, ni estimation automatique du prix.
+
+\paragraph{Dari.}
+Dari est une plateforme orientée immobilier, disponible principalement sous forme d'application mobile. Elle permet de rechercher des offres et de consulter des informations sur les biens. Cependant, les annonces ne sont pas toujours vérifiées, la mise à jour n'est pas continue et la plateforme ne propose ni colocation intelligente ni explication des résultats.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.4cm}XX@{}}
+\toprule
+\textbf{Plateforme} & \textbf{Points forts} & \textbf{Limites au regard de HOMEY} \\
+\midrule
+Facebook Marketplace \newline (et groupes) & Gratuit, très large audience, contact direct, nombreux utilisateurs actifs. & Recherche peu efficace, pas de filtres avancés, annonces non structurées, aucun contrôle des prix, pas de matching ni d'estimation. \\
+\addlinespace
+Mubawab & Nombreuses annonces, filtres avancés, favoris, carte interactive. & Centré sur le bien et non sur la personne, pas de matching de colocataires, pas de score explicable, pas d'estimation de prix. \\
+\addlinespace
+Dari & Orienté immobilier, recherche d'offres, informations sur les biens. & Annonces non vérifiées, application mobile principalement, mise à jour non continue, pas de colocation intelligente. \\
+\bottomrule
+\end{tabularx}
+\caption{Comparaison des solutions existantes}
+\label{tab:existant}
+\end{table}
+
+\section{Critique de l'existant}
+L'analyse des solutions existantes montre qu'elles répondent principalement à la \emph{publication} et à la \emph{consultation} d'annonces. Elles aident rarement l'utilisateur à \emph{décider} :
+\begin{itemize}
+  \item \textbf{Absence de recommandation personnalisée et expliquée} : les résultats dépendent de filtres choisis manuellement, sans score de compatibilité avec le profil du locataire, et encore moins avec les raisons de ce score ;
+  \item \textbf{Colocation traitée comme un simple cas particulier} : aucune plateforme étudiée ne propose de profil de colocation structuré, de score de compatibilité entre deux personnes, ni de recommandations pour un binôme ou un groupe avec budget combiné ;
+  \item \textbf{Aucune estimation ni vérification des prix} : le locataire ne dispose d'aucun outil pour comparer le loyer demandé à un prix estimé, ni d'alerte lorsqu'un prix semble inhabituel ;
+  \item \textbf{Confiance limitée} : les annonces ne sont pas systématiquement contrôlées, et les incohérences entre le texte, les caractéristiques et les photos ne sont pas signalées ;
+  \item \textbf{Parcours incomplet} : la recherche, la prise de contact, la demande de visite et la discussion avec les différents acteurs ne sont pas réunis dans un même espace.
+\end{itemize}
+
+Ces constats nous conduisent à formuler notre problématique :
+
+\begin{center}
+\begin{tikzpicture}
+\node[callout, text width=0.88\textwidth, align=center] {%
+\textbf{Problématique :} comment concevoir une plateforme web unique qui aide le locataire à trouver
+un logement adapté à son profil — seul ou en colocation —, lui explique chaque recommandation,
+estime et vérifie la cohérence des prix, et met en relation locataires, colocataires et
+propriétaires de manière fiable, sécurisée et simple ?};
+\end{tikzpicture}
+\end{center}
+
+\section{Solution proposée}
+Pour répondre à cette problématique, nous proposons \textbf{HOMEY}, une plateforme web intelligente de recherche de logements et de colocation. Elle repose sur trois axes : \emph{recommander}, \emph{expliquer} et \emph{faire confiance}.
+
+\begin{itemize}
+  \item \textbf{Recommander} : HOMEY calcule un score de compatibilité entre le profil du locataire et chaque annonce (F2), entre deux profils de locataires (F4) et entre un groupe et une annonce (F5), en tenant compte du budget combiné des membres ;
+  \item \textbf{Expliquer} : chaque score est accompagné d'explications lisibles (F8) — par exemple \og Budget compatible\fg{} , \og Localisation recherchée\fg{} , \og Même rythme de vie\fg{} — afin que l'utilisateur comprenne pourquoi un résultat lui est proposé ;
+  \item \textbf{Faire confiance} : un modèle d'apprentissage automatique estime le prix d'un logement (F6), signale les prix potentiellement inhabituels avec un message non accusateur (F7), analyse automatiquement chaque annonce soumise (incohérences, score de qualité) et l'administrateur valide chaque publication avant sa mise en ligne.
+\end{itemize}
+
+Le tableau~\ref{tab:briques} et la figure~\ref{fig:briques} présentent l'ensemble des briques intelligentes du projet.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.7cm}p{3.1cm}Xp{2.6cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Fonctionnalité} & \textbf{Ce que fait l'IA ou le système} & \textbf{Épic liée} \\
+\midrule
+F1 & Recherche de logements & Filtres combinés : localisation, budget, chambres, surface, équipements, disponibilité, caution. & EPIC 3 \\
+F2 & Recommandation Client $\rightarrow$ Logement & Score en pourcentage et explications des logements adaptés au profil. & EPIC 6 \\
+F3 & Recherche de colocataire & Préférences de colocation : budget, zone, rythme de vie, tabagisme, animaux, propreté, bruit. & EPIC 7 \\
+F4 & Matching Client $\rightarrow$ Client & Score de compatibilité entre deux locataires, détail par critère. & EPIC 7 \\
+F5 & Matching Groupe $\rightarrow$ Logement & Recommandations pour un binôme ou un groupe avec budget combiné. & EPIC 8 \\
+F6 & Estimation du prix & Modèle de Machine Learning qui estime le loyer mensuel d'un bien. & EPIC 5 \\
+F7 & Détection d'anomalies & Signale les prix inhabituels par rapport aux biens similaires (jamais le mot \og fraude\fg{} ). & EPIC 5 \\
+F8 & Explication des recommandations & Justifie chaque score de F2, F4 et F5 par des critères compréhensibles. & EPIC 6 et 7 \\
+\bottomrule
+\end{tabularx}
+\caption{Fonctionnalités intelligentes de HOMEY (F1 à F8)}
+\label{tab:briques}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{\input{figures/briques_ia}}
+\caption{Les briques intelligentes de HOMEY}
+\label{fig:briques}
+\end{figure}
+
+Au-delà de ces briques initialement prévues, la plateforme a été enrichie de fonctionnalités complémentaires qui répondent à des besoins réels observés pendant le développement :
+\begin{itemize}
+  \item \textbf{Demandes de visite} : le locataire envoie une demande de visite depuis une annonce, le propriétaire l'accepte ou la refuse, et chaque décision est notifiée ;
+  \item \textbf{Messagerie directe et conversation de groupe} : la confirmation d'un binôme ouvre une conversation de groupe réunissant les deux colocataires et le propriétaire de l'annonce suivie ;
+  \item \textbf{Budget multi-colocataires et caution} : le budget peut être calculé pour un groupe de 1 à 8 personnes, avec la possibilité d'inclure la caution (en mois de loyer) dans le plafond de recherche ;
+  \item \textbf{Boost et abonnement Pro} : un propriétaire peut mettre en avant une annonce (20 DT pour 7 jours) ou souscrire un abonnement Pro (49 DT par mois) qui lève la limite de trois annonces gratuites, ajoute des statistiques détaillées et des réponses prioritaires.
+\end{itemize}
+
+\section{Conclusion}
+Ce chapitre a présenté le cadre général du projet, le contexte de la location de logements en Tunisie et les limites des plateformes existantes. La problématique étant posée, la solution HOMEY a été introduite avec ses huit briques intelligentes et ses fonctionnalités complémentaires. Le chapitre suivant présente l'étude préalable : les besoins, la méthodologie Scrum, le backlog du produit, la planification des sprints, l'environnement de travail et l'architecture générale de la plateforme.

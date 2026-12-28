@@ -8,7 +8,9 @@ from rest_framework.views import APIView
 
 from accounts.models import ProfilLocataire
 from listings.serializers import LogementSerializer
-from messaging.models import Conversation, DemandeVisite, Notification
+from listings.models import Logement
+from messaging.serializers import ConversationSerializer
+from messaging.models import Conversation, DemandeVisite, Message, Notification
 from ml.services.reco import recommander
 
 from .models import GroupeColoc, MembreGroupe, PropositionMatching
@@ -306,8 +308,11 @@ class MesGroupesView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
+        # Seuls les groupes de locataires sont listés : les groupes dédiés à
+        # un propriétaire contacté restent visibles dans les messages.
         groupes = (GroupeColoc.objects
-                   .filter(membres__user=request.user, membres__statut=MembreGroupe.Statut.MEMBRE)
+                   .filter(membres__user=request.user, membres__statut=MembreGroupe.Statut.MEMBRE,
+                           groupe_origine__isnull=True)
                    .prefetch_related('membres__user', 'membres__user__profil_locataire')
                    .distinct())
         return Response(GroupeColocSerializer(groupes, many=True).data)
@@ -378,17 +383,36 @@ class RepondreInvitationView(APIView):
             return Response({'detail': 'Invitation déjà traitée.'}, status=400)
         action = request.data.get('action')
         if action == 'refuser':
+            # Refuser retire l'utilisateur (ex. propriétaire invité) des
+            # conversations du groupe concerné.
+            for conv in Conversation.objects.filter(
+                type=Conversation.Type.GROUPE, groupe=membre.groupe,
+                participants=membre.user,
+            ):
+                conv.participants.remove(membre.user)
             membre.delete()
             return Response(status=204)
         if action != 'accepter':
             return Response({'detail': 'action doit valoir accepter ou refuser.'}, status=400)
         membre.statut = MembreGroupe.Statut.MEMBRE
         membre.save(update_fields=['statut'])
-        # Un nouveau membre accepté rejoint la conversation de groupe existante.
-        conv = (Conversation.objects
-                .filter(type=Conversation.Type.GROUPE, groupe=membre.groupe).first())
-        if conv:
+        # Un nouveau membre accepté rejoint les conversations du groupe.
+        convs = list(Conversation.objects
+                     .filter(type=Conversation.Type.GROUPE, groupe=membre.groupe))
+        for conv in convs:
             conv.participants.add(request.user)
+        # Il rejoint aussi les groupes ouverts avec les propriétaires contactés
+        # depuis ce groupe.
+        for derive in GroupeColoc.objects.filter(groupe_origine=membre.groupe):
+            MembreGroupe.objects.get_or_create(
+                groupe=derive, user=request.user,
+                defaults={'statut': MembreGroupe.Statut.MEMBRE})
+            for conv in derive.conversations.all():
+                conv.participants.add(request.user)
+        conv = next((c for c in convs
+                     if not c.participants.filter(role=User.Role.PROPRIETAIRE).exists()),
+                    convs[0] if convs else None)
+
         notifier(membre.groupe.cree_par, Notification.Type.INVITATION,
                  f'{request.user.first_name or request.user.username} a rejoint « {membre.groupe.nom} »',
                  'Votre groupe est prêt.', f'/messages/{conv.pk}' if conv else '/messages')
@@ -448,9 +472,17 @@ class RecosGroupeView(APIView):
         if not groupe.membres.filter(user=request.user, statut=MembreGroupe.Statut.MEMBRE).exists():
             return Response({'detail': 'Vous n’êtes pas membre actif de ce groupe.'}, status=403)
 
-        membres = [m for m in groupe.membres.all() if m.statut == MembreGroupe.Statut.MEMBRE]
+        # Seuls les locataires comptent dans le profil du groupe : le
+        # propriétaire invité n'est jamais un membre du binôme.
+        membres = [m for m in groupe.membres.all()
+                   if m.statut == MembreGroupe.Statut.MEMBRE
+                   and m.user.role == User.Role.LOCATAIRE]
+        if not membres:
+            return Response({'detail': 'Groupe sans locataire actif.'}, status=400)
         profil, faits = profil_de_groupe(membres)
-        recos = recommander(profil, limit=10)
+        # Score explicable par règles : le profil de groupe est synthétique,
+        # le modèle ML (entraîné sur des profils individuels) le notait 100.
+        recos = recommander(profil, limit=10, use_ml=False)
 
         data = []
         for r in recos:
@@ -489,3 +521,102 @@ class RecosGroupeView(APIView):
             'count': len(data),
             'resultats': data,
         })
+
+
+class ContacterProprietaireGroupeView(APIView):
+    """POST /groupes/{id}/contacter — contacter le propriétaire d'un logement
+    au nom du groupe (US8.4 / F5).
+
+    La conversation porte le nom du groupe (groupe.nom) et réunit ses membres
+    actifs + le propriétaire. Le message par défaut rappelle le budget combiné
+    du groupe (somme des budgets des membres).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        groupe = generics.get_object_or_404(GroupeColoc, pk=pk)
+        # Un groupe dédié à un propriétaire contacté ramène toujours au groupe
+        # d'origine : il ne contient jamais un deuxième propriétaire.
+        if groupe.proprietaire_id is not None and groupe.groupe_origine_id is not None:
+            groupe = groupe.groupe_origine
+        membres = [m for m in groupe.membres.select_related('user').all()
+                   if m.statut == MembreGroupe.Statut.MEMBRE
+                   and m.user.role == User.Role.LOCATAIRE]
+        if not any(m.user_id == request.user.pk for m in membres):
+            return Response({'detail': 'Vous n’êtes pas membre actif de ce groupe.'}, status=403)
+        logement = generics.get_object_or_404(Logement, pk=request.data.get('logement_id'))
+        proprietaire = logement.proprietaire
+        users = [m.user for m in membres]
+        if proprietaire.pk in [u.pk for u in users]:
+            return Response({'detail': 'Vous êtes déjà le propriétaire de ce logement.'}, status=400)
+
+        _, faits = profil_de_groupe(membres)
+
+        # Un nouveau groupe par propriétaire contacté depuis ce groupe :
+        # contacter un autre propriétaire crée un autre groupe.
+        nom_owner = (f'{proprietaire.first_name} {proprietaire.last_name}'.strip()
+                     or proprietaire.username)
+        groupe_owner = (GroupeColoc.objects
+                        .filter(groupe_origine=groupe, proprietaire=proprietaire)
+                        .first())
+        nouveau_groupe = groupe_owner is None
+        if nouveau_groupe:
+            groupe_owner = GroupeColoc.objects.create(
+                nom=f'{groupe.nom} — {nom_owner}'[:120],
+                cree_par=request.user,
+                groupe_origine=groupe,
+                proprietaire=proprietaire,
+            )
+            for u in users:
+                MembreGroupe.objects.get_or_create(
+                    groupe=groupe_owner, user=u,
+                    defaults={'statut': MembreGroupe.Statut.MEMBRE})
+        # Le propriétaire est invité à rejoindre ce groupe.
+        MembreGroupe.objects.get_or_create(
+            groupe=groupe_owner, user=proprietaire,
+            defaults={'statut': MembreGroupe.Statut.INVITE, 'invite_par': request.user})
+
+        # Un seul fil de messages par groupe dédié (donc par propriétaire).
+        conv = (Conversation.objects
+                .filter(type=Conversation.Type.GROUPE, groupe=groupe_owner)
+                .order_by('-updated_at').first())
+        if conv is None:
+            conv = Conversation.objects.create(
+                type=Conversation.Type.GROUPE, groupe=groupe_owner, logement=logement)
+        # Un seul propriétaire dans le fil : celui de ce groupe dédié.
+        conv.participants.remove(*conv.participants.filter(
+            role=User.Role.PROPRIETAIRE).exclude(pk=proprietaire.pk))
+        conv.participants.add(*users, proprietaire)
+        if conv.logement_id is None:
+            conv.logement = logement
+            conv.save(update_fields=['logement', 'updated_at'])
+
+        contenu = (request.data.get('message') or '').strip()
+        if not contenu:
+            budget = f', budget combiné {faits["budget_total"]} DT' if faits['budget_total'] else ''
+            contenu = (f'Bonjour, le groupe « {groupe.nom} » ({faits["nb_membres"]} membre(s){budget}) '
+                       f'est intéressé par « {logement.titre} ». Pouvons-nous en discuter ?')
+        msg = Message.objects.create(conversation=conv, expediteur=request.user, contenu=contenu)
+        msg.lu_par.add(request.user)
+
+        if nouveau_groupe:
+            for u in users:
+                if u.pk != request.user.pk:
+                    notifier(u, Notification.Type.INVITATION,
+                             f'Nouveau groupe « {groupe_owner.nom} »',
+                             f'Le groupe « {groupe.nom} » a contacté {nom_owner} au sujet de '
+                             f'« {logement.titre} ».',
+                             f'/messages/{conv.pk}')
+            notifier(proprietaire, Notification.Type.INVITATION,
+                     f'Invitation au groupe « {groupe_owner.nom} »',
+                     f'Le groupe « {groupe.nom} » vous invite à rejoindre son groupe au sujet de '
+                     f'« {logement.titre} ».',
+                     f'/messages/{conv.pk}')
+        else:
+            notifier(proprietaire, Notification.Type.MESSAGE,
+                     'Nouveau message de groupe',
+                     f'Le groupe « {groupe.nom} » vous a contacté au sujet de « {logement.titre} ».',
+                     f'/messages/{conv.pk}')
+        return Response(ConversationSerializer(conv, context={'request': request}).data,
+                        status=201)

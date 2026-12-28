@@ -1,0 +1,83 @@
+% =====================================================================
+%  Conclusion générale
+% =====================================================================
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\markboth{Conclusion générale}{Conclusion générale}
+
+\section*{Bilan du projet}
+Ce projet de fin d'études avait pour objectif de concevoir et de réaliser HOMEY, une plateforme web de location immobilière et de colocation accompagnée par l'intelligence artificielle. Le travail a été mené en six sprints de deux semaines, selon une démarche Scrum adaptée à notre rythme universitaire : choix du backlog, développement, tests et revue à chaque fin de sprint.
+
+Le tableau~\ref{tab:bilan-sprints} présente le bilan synthétique des six sprints.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.5cm}p{3.6cm}X@{}}
+\toprule
+\textbf{Sprint} & \textbf{Objectif} & \textbf{Réalisations principales} \\
+\midrule
+Sprint 1 & Fondations, authentification et profils & Dépôt Git, CI GitHub Actions, comptes et rôles, JWT, profils locataire et propriétaire, préférences de logement, protection des routes. \\
+\addlinespace
+Sprint 2 & Annonces et recherche avancée & Création et gestion des annonces, photos, modération initiale, recherche F1 à filtres multiples, tri, favoris, fiche logement, demandes de visite. \\
+\addlinespace
+Sprint 3 & Administration et validation & Modération des annonces avec justification, suspension et réactivation des comptes, signalements, tableau de bord, file des alertes IA. \\
+\addlinespace
+Sprint 4 & Intelligence artificielle et recherche intelligente & Estimation de prix F6 (LightGBM), détection des prix inhabituels F7 (résidu et MAD), recommandation F2 et explications F8, analyse automatique des annonces. \\
+\addlinespace
+Sprint 5 & Colocation, matching et communication & Critères F3, matching colocataire F4, propositions, groupes, recommandations F5, conversation de groupe, messagerie, notifications, recherche à plusieurs avec caution. \\
+\addlinespace
+Sprint 6 & IA avancée, monétisation, qualité et déploiement & Recherche en langage naturel, description assistée, incohérences, score de qualité, profil comportemental, Boost, Pro, 130 tests backend, 9 tests frontend, CI, Docker. \\
+\bottomrule
+\end{tabularx}
+\caption{Bilan des six sprints du projet}
+\label{tab:bilan-sprints}
+\end{table}
+
+Les objectifs fixés au départ du projet sont atteints dans leur grande majorité :
+\begin{itemize}
+  \item la plateforme est fonctionnelle de bout en bout : un propriétaire crée et publie une annonce, un administrateur la vérifie, un locataire la recherche, estime sa compatibilité, demande une visite, discute avec le propriétaire, et peut constituer un binôme de colocation puis un groupe ;
+  \item l'intelligence artificielle n'est pas un décor : elle est intégrée à chaque étape (analyse à la soumission, aide à la rédaction, estimation de prix, détection d'anomalies, recommandation expliquée, matching et recherche en langage naturel) ;
+  \item la qualité technique est vérifiée par 130 tests backend, 9 tests frontend, une couverture de 90 \% et une intégration continue complète ;
+  \item le déploiement est documenté et reproductible grâce à Docker Compose (PostgreSQL, Redis, Gunicorn, Nginx).
+\end{itemize}
+
+\section*{Apports du projet}
+Sur le plan technique, ce projet nous a permis de mettre en pratique l'ensemble du cycle de développement d'une application web moderne : modélisation des données, API REST, sécurité par jetons, développement d'une interface réactive, apprentissage automatique supervisé, tests et déploiement conteneurisé. La construction d'un pipeline d'apprentissage complet (préparation des données, entraînement, comparaison de modèles, export, intégration dans l'API) a été l'apport le plus formateur.
+
+Sur le plan méthodologique, le travail en sprints avec un backlog partagé, des revues régulières et un dépôt Git commun nous a appris à organiser le travail à trois, à répartir les tâches et à intégrer les contributions sans conflit majeur.
+
+Sur le plan humain et professionnel, nous avons appris à traduire un besoin métier en spécifications, à faire des choix techniques justifiés et à documenter ces choix pour qu'ils restent compréhensibles par un tiers.
+
+\section*{Difficultés rencontrées}
+Plusieurs difficultés ont marqué le déroulement du projet :
+\begin{itemize}
+  \item \textbf{Le manque de données réelles sur le marché tunisien.} Pour entraîner le modèle F6, nous avons dû construire un jeu de données combinant des annonces réelles nettoyées et un générateur synthétique calibré. Ce choix a été documenté et assumé, mais il limite la portée des métriques obtenues.
+  \item \textbf{Le choix du modèle.} Quatorze modèles ont été comparés en validation croisée. Les arbres boostés arrivent en tête, et LightGBM~\cite{lightgbm} a été retenu pour l'application. Le réglage des paramètres et la transformation logarithmique de la cible ont demandé plusieurs itérations.
+  \item \textbf{La détection des anomalies.} Une détection naïve par écart-type produisait trop de faux positifs. Le recours à la médiane et au MAD~\cite{mad}, avec un seuil double (4 MAD et 50 \% d'écart), a permis d'obtenir des alertes plus fiables et toujours présentées comme une simple vérification recommandée.
+  \item \textbf{La cohérence entre l'interface et l'API.} De nombreux allers-retours ont été nécessaires pour aligner les noms de champs, les formats de réponse et les règles d'accès entre le frontend React et le backend Django.
+  \item \textbf{La communication en temps réel.} Pour limiter la complexité, la messagerie et les notifications utilisent un rafraîchissement périodique par polling plutôt que des WebSockets.
+\end{itemize}
+
+\section*{Limites du travail}
+Le rapport se doit d'être honnête sur ce qui n'a pas été réalisé ou qui reste partiel :
+\begin{itemize}
+  \item \textbf{Fonctionnalités non implémentées.} La réinitialisation du mot de passe par e-mail (US1.3), le changement de mot de passe (US1.4), la reconnaissance des pièces sur photos (US5.2), la liste des profils compatibles avec un logement côté propriétaire (US7.6) et la gestion d'un logement à plusieurs places par le propriétaire (US8.7) figuraient dans le cahier des charges mais n'ont pas été développées. Elles sont citées ici comme perspectives.
+  \item \textbf{Performances du modèle F6.} L'objectif initial ($MAE < 12\,\%$ du prix médian) n'est pas atteint : la MAE s'élève à 16,28 \% du prix médian, pour un $R^2$ de 0,8844. De plus, le jeu de données étant majoritairement synthétique, les métriques mesurent surtout la capacité du modèle à reproduire le générateur.
+  \item \textbf{Évaluation des modèles de matching.} Les étiquettes du matching F2 et F4 proviennent du moteur expert : les bons scores obtenus montrent que le modèle apprend correctement la fonction de compatibilité, mais ne remplacent pas une évaluation sur des interactions réelles d'utilisateurs.
+  \item \textbf{Paiements.} Le Boost et l'abonnement Pro sont activés dès la déclaration d'un paiement, puis vérifiés manuellement par un administrateur. Aucune passerelle de paiement en ligne n'est intégrée.
+  \item \textbf{Déploiement.} Le déploiement a été validé sur l'environnement de démonstration Docker Compose ; il n'a pas été mis en production publique avec un nom de domaine et des utilisateurs réels.
+\end{itemize}
+
+\section*{Perspectives}
+Plusieurs évolutions naturelles prolongeraient ce travail :
+\begin{enumerate}
+  \item \textbf{Compléter les fonctionnalités manquantes} : changement et réinitialisation du mot de passe, analyse des photos par un modèle de vision pour identifier les pièces et détecter les incohérences texte/photos, gestion des logements à plusieurs places par le propriétaire.
+  \item \textbf{Enrichir les données et réentraîner les modèles} : collecter un volume suffisant d'annonces réelles, mettre en place un réentraînement périodique, surveiller la dérive des données et comparer le modèle à d'autres approches (LightFM, factorisation matricielle) lorsque les interactions seront suffisantes.
+  \item \textbf{Passer à l'évaluation réelle} : utiliser les acceptations et refus de propositions, les favoris et les demandes de visite comme signaux d'apprentissage, et mesurer les recommandations avec des indicateurs comme le rappel ou la MAP@10.
+  \item \textbf{Intégrer un paiement en ligne} : connecter une passerelle (par exemple D17 ou Flouci) pour activer automatiquement les services et supprimer la vérification manuelle.
+  \item \textbf{Améliorer le temps réel} : remplacer le polling par Django Channels pour la messagerie, les notifications et la modération.
+  \item \textbf{Déployer en production} : installer l'application sur un serveur privé virtuel avec HTTPS automatisé, sauvegardes chiffrées, supervision et journalisation centralisée.
+\end{enumerate}
+
+En conclusion, HOMEY constitue une plateforme complète et cohérente, qui répond aux besoins exprimés dans le cahier des charges et démontre la valeur ajoutée d'une intelligence artificielle explicable dans la recherche de logement et la colocation. Ce projet nous a permis de développer des compétences techniques, méthodologiques et humaines que nous pourrons mobiliser dans notre vie professionnelle.

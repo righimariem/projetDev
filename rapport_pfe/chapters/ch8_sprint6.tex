@@ -1,0 +1,424 @@
+% =====================================================================
+%  Chapitre 8 — Sprint 6 : IA avancée, monétisation, qualité et déploiement
+% =====================================================================
+\chapter{Sprint 6 : IA avancée, monétisation, qualité et déploiement}
+\minitoc
+
+\section{Introduction}
+Le dernier sprint finalise HOMEY sur quatre plans. Il ajoute d'abord les fonctionnalités d'intelligence artificielle avancée : recherche en langage naturel, description assistée, analyse automatique des annonces (incohérences et score de qualité) et prise en compte du comportement de l'utilisateur dans les recommandations. Il introduit ensuite la monétisation de la plateforme avec le boost d'annonce et l'abonnement Pro des propriétaires. Il renforce enfin la qualité (tests automatisés, intégration continue, sécurité) et prépare le déploiement conteneurisé de l'application.
+
+\section{Backlog du sprint}
+Le backlog du Sprint 6 est présenté dans le tableau~\ref{tab:backlog-s6}.
+
+{\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}p{1.2cm}p{5.1cm}p{1.5cm}p{5.5cm}@{}}
+\caption{Backlog du Sprint 6}
+\label{tab:backlog-s6}\\
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r@{}}{\itshape suite page suivante} \\
+\endfoot
+\bottomrule
+\endlastfoot
+US6.1 & En tant que locataire, je veux décrire ma recherche en langage naturel. & 6.1.A \newline 6.1.B \newline 6.1.C & Construire l'extracteur de critères (villes, quartiers, budget, surface, chambres, équipements, disponibilité). \newline Exposer \texttt{/search-natural/} et la page \og AI search\fg{} . \newline Tester l'extraction et le budget binôme avec caution. \\
+US6.4 & En tant que locataire, je veux que mes recherches et favoris soient pris en compte. & 6.4.A \newline 6.4.B & Modéliser \texttt{Recherche} et enregistrer les recherches. \newline Ajouter le bonus comportemental expliqué (+5 points). \\
+US5.1 & En tant que propriétaire, je veux générer une description assistée. & 5.1.A \newline 5.1.B & Développer le générateur de description par gabarits. \newline Ajouter le bouton dans le formulaire d'annonce. \\
+US5.3 & En tant qu'administrateur, je veux être alerté des incohérences potentielles. & 5.3.A \newline 5.3.B & Implémenter les règles de contrôle texte / caractéristiques / photos. \newline Afficher les incohérences dans le dossier de modération. \\
+US5.6 & En tant que propriétaire, je veux consulter un score de qualité de mon annonce. & 5.6.A \newline 5.6.B & Calculer le score de qualité sur 100 et les points forts / faibles. \newline Exposer \texttt{/logements/\{id\}/qualite/}. \\
+US10.2 & En tant qu'équipe, je veux une application responsive. & 10.2.A \newline 10.2.B & Adapter les pages aux tailles d'écran (Tailwind). \newline Vérifier les parcours sur mobile et ordinateur. \\
+US10.3 & En tant qu'équipe, je veux des tests unitaires et d'intégration. & 10.3.A \newline 10.3.B & Compléter les tests backend (pytest) et frontend (Vitest). \newline Mesurer la couverture et corriger les régressions. \\
+US10.4 & En tant qu'équipe, je veux déployer l'application. & 10.4.A \newline 10.4.B & Écrire les Dockerfiles, Nginx et docker-compose. \newline Documenter les variables d'environnement et le déploiement. \\
+US10.5 & En tant qu'équipe, je veux rédiger le rapport final en LaTeX. & 10.5.A \newline 10.5.B & Rédiger les chapitres et créer les figures. \newline Compiler le rapport et vérifier les références. \\
+\addlinespace
+US-B1 & (extension) En tant que propriétaire, je veux mettre en avant une annonce (20 DT, 7 jours). & B1.A \newline B1.B \newline B1.C & Modéliser \texttt{Boost} et la déclaration de paiement. \newline Afficher l'annonce en tête avec le badge \og Featured\fg{} . \newline Permettre à l'admin de valider ou refuser le paiement. \\
+US-P1 & (extension) En tant que propriétaire, je veux souscrire un abonnement Pro (49 DT, 30 jours). & P1.A \newline P1.B \newline P1.C & Modéliser \texttt{AbonnementPro} et la limite de 3 annonces gratuites. \newline Ajouter les statistiques détaillées, le badge Pro et la réponse prioritaire. \newline Permettre à l'admin de valider ou refuser le paiement. \\
+\end{longtable}}
+
+\section{Spécifications fonctionnelles}
+\subsection{Classification des cas d'utilisation par acteur}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} \\
+\midrule
+Locataire & Décrire sa recherche en langage naturel, recevoir des recommandations enrichies par son comportement. \\
+\addlinespace
+Propriétaire & Générer une description assistée, consulter le score de qualité de son annonce, mettre en avant une annonce (Boost), souscrire l'abonnement Pro, consulter ses statistiques détaillées. \\
+\addlinespace
+Administrateur & Vérifier les paiements Boost et Pro, consulter les incohérences et les alertes IA. \\
+\addlinespace
+Système & Analyser automatiquement une annonce à sa soumission (prix, incohérences, qualité). \\
+\bottomrule
+\end{tabularx}
+\caption{Classification des cas d'utilisation du Sprint 6}
+\label{tab:uc-s6}
+\end{table}
+
+\subsection{Étude des cas d'utilisation}
+La figure~\ref{fig:uc-s6} présente le diagramme de cas d'utilisation du Sprint 6.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[uc/.style={draw=homeydark, fill=white, ellipse, minimum width=6.4cm, minimum height=0.68cm, inner sep=2pt, font=\scriptsize}]
+\draw[draw=homeygreen, fill=homeycream, rounded corners=4pt] (1.4,-0.1) rectangle (11.4,-7.9);
+\node[font=\small\bfseries, text=homeygreen] at (6.4,-0.5) {HOMEY -- Sprint 6};
+\node[uc] (u1) at (6.4,-1.4) {Rechercher en langage naturel (US6.1)};
+\node[uc] (u2) at (6.4,-2.35) {Générer une description (US5.1)};
+\node[uc] (u3) at (6.4,-3.3) {Analyser une annonce (US5.3/5.4/5.6)};
+\node[uc] (u4) at (6.4,-4.25) {Mettre en avant une annonce (Boost)};
+\node[uc] (u5) at (6.4,-5.2) {Souscrire l'abonnement Pro};
+\node[uc] (u6) at (6.4,-6.15) {Vérifier les paiements};
+\node[uc] (u7) at (6.4,-7.1) {Consulter les statistiques détaillées};
+\umlactor{loc}{(0,-1.4)}{Locataire}
+\umlactor{prop}{(0,-4.25)}{Propriétaire}
+\umlactor{admin}{(12.9,-6.15)}{Administrateur}
+% Lien locataire : cas 1
+\draw[homeygray] (0.3,-1.18) -- (u1.west);
+% Liens propriétaire (bus x=2.4) : cas 2, 3, 4, 5 et 7
+\draw[homeygray] (0.3,-4.03) -- (2.4,-4.03);
+\draw[homeygray] (2.4,-2.35) -- (2.4,-7.1);
+\draw[homeygray] (2.4,-2.35) -- (u2.west);
+\draw[homeygray] (2.4,-3.3) -- (u3.west);
+\draw[homeygray] (2.4,-4.25) -- (u4.west);
+\draw[homeygray] (2.4,-5.2) -- (u5.west);
+\draw[homeygray] (2.4,-7.1) -- (u7.west);
+% Lien administrateur : cas 6
+\draw[homeygray] (12.6,-5.93) -- (u6.east);
+\end{tikzpicture}}
+\caption{Diagramme de cas d'utilisation du Sprint 6}
+\label{fig:uc-s6}
+\end{figure}
+
+Les tableaux~\ref{tab:uc-s6-nl} et \ref{tab:uc-s6-pro} décrivent deux cas d'utilisation représentatifs.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Rechercher en langage naturel (US6.1) \\
+\midrule
+\textbf{Acteur} & Locataire ou visiteur \\
+\textbf{Pré-condition} & L'utilisateur saisit une phrase décrivant sa recherche. \\
+\textbf{Post-condition} & Les critères extraits et les logements correspondants sont affichés. \\
+\textbf{Scénario nominal} & 1. L'utilisateur saisit par exemple \og un appartement meublé à Ariana moins de 900 DT avec clim\fg{} . \newline
+2. Le système normalise le texte (minuscules, suppression des accents) et applique les lexiques de villes, quartiers, types, équipements et mois. \newline
+3. Il extrait les critères : ville = Ariana, type = appartement, meublé = vrai, prix maximal = 900, équipements = Climatisation. \newline
+4. Il réutilise le filtre F1 sur les annonces actives. \newline
+5. L'interface affiche la phrase comprise, les critères reconnus et les résultats. \\
+\textbf{Scénario alternatif} & Si la phrase contient moins de 3 caractères, une erreur 400 est renvoyée. Si une ville nommée n'existe pas dans la base, le filtre est conservé (aucun résultat) plutôt que d'afficher des annonces d'autres villes. Avec le paramètre \texttt{inclure\_caution}, le plafond inclut la caution ; avec \texttt{budget\_binome}, les budgets des colocataires s'additionnent au budget personnel. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Rechercher en langage naturel\fg{} }
+\label{tab:uc-s6-nl}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Souscrire l'abonnement Pro \\
+\midrule
+\textbf{Acteur} & Propriétaire \\
+\textbf{Pré-condition} & Le propriétaire est connecté et n'a pas déjà un abonnement Pro actif ou en attente. \\
+\textbf{Post-condition} & L'abonnement est créé, le plan passe à Pro pour 30 jours et l'administrateur est notifié. \\
+\textbf{Scénario nominal} & 1. Le propriétaire ouvre la page \og Pro plan\fg{} . \newline
+2. Il choisit un moyen de paiement (D17, Flouci ou virement) et saisit la référence de sa transaction (4 caractères minimum). \newline
+3. Le système crée un abonnement de 49 DT pour 30 jours, active immédiatement le plan Pro et notifie les administrateurs. \newline
+4. Le propriétaire bénéficie tout de suite des avantages : annonces illimitées, statistiques détaillées, badge Pro, réponses prioritaires. \newline
+5. L'administrateur vérifie le paiement : valider confirme l'encaissement ; refuser remet le compte au plan gratuit et notifie le propriétaire. \\
+\textbf{Scénario alternatif} & Le système refuse une méthode invalide, une référence trop courte, un second paiement en attente ou un abonnement déjà actif. À la date d'expiration, les avantages s'arrêtent automatiquement (aucune tâche planifiée n'est nécessaire). \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Souscrire l'abonnement Pro\fg{} }
+\label{tab:uc-s6-pro}
+\end{table}
+
+\section{Conception}
+\subsection{Recherche en langage naturel}
+La recherche en langage naturel (\texttt{listings/services\_nl.py}) repose sur des règles et des lexiques, sans appel à un modèle de langage payant. Le texte est normalisé (minuscules, suppression des accents), puis analysé pour extraire :
+\begin{itemize}
+  \item \textbf{la ville} : reconnaissance des alias (\og marsa\fg{} ou \og marssa\fg{} $\rightarrow$ La Marsa), tolérance aux fautes de frappe par similarité, et conservation des villes inconnues pour éviter de faux résultats ;
+  \item \textbf{le quartier} : Ennasr, Lac 2, Centre Urbain Nord, etc. ;
+  \item \textbf{le type de bien} : appartement, maison, chambre ou studio ;
+  \item \textbf{le budget maximal} : \og moins de 900 DT\fg{} , \og max 900\fg{} , \og budget 900\fg{} , ou un montant suivi de \og DT\fg{} ;
+  \item \textbf{la surface minimale} : \og 60 m2\fg{} ; \textbf{le nombre de chambres} : \og 2 chambres\fg{} ou \og 3 pièces\fg{} ;
+  \item \textbf{le caractère meublé}, les \textbf{équipements} (clim, wifi, parking, ascenseur, lave-linge, balcon, etc.) et la \textbf{disponibilité} (\og dès septembre\fg{} ).
+\end{itemize}
+Chaque critère reconnu est accompagné de sa source (\og moins de 900 dt\fg{} $\rightarrow$ budget maximal) pour que l'utilisateur comprenne l'interprétation de sa phrase. Les filtres extraits sont ensuite passés au même filtre F1 que la recherche classique, ce qui garantit la cohérence des résultats. Le système gère également le budget de plusieurs colocataires (\texttt{budget\_binome}) et l'inclusion de la caution.
+
+\subsection{Description assistée, analyse automatique et qualité}
+\paragraph{Description assistée (US5.1).}
+Le service \texttt{ai/views\_descrire.py} génère un brouillon de description à partir des caractéristiques saisies : type, surface, ville et quartier, loyer, nombre de chambres et de salles de bain, meublé, équipements, disponibilité et état. La description est un texte éditable par le propriétaire, qui garde le contrôle final avant publication.
+
+\paragraph{Analyse automatique (US5.4).}
+À la création d'une annonce (hors brouillon) et à chaque soumission, l'API appelle \texttt{\_lancer\_analyse()}. Cette fonction exécute l'estimation du prix (F6), le contrôle des incohérences (US5.3), le calcul du score de qualité (US5.6) et crée une alerte \texttt{AnomalyFlag} si un prix inhabituel est détecté (F7). Le résultat est enregistré dans \texttt{AnnonceAnalyse}, lié à l'annonce, et immédiatement disponible pour l'administrateur dans le dossier de modération.
+
+\paragraph{Incohérences (US5.3).}
+Sept règles non accusatrices sont appliquées, avec deux niveaux de gravité :
+\begin{itemize}
+  \item \textbf{gravité moyenne} : nombre de chambres ou surface annoncé dans le texte différent des caractéristiques, contradiction sur le caractère meublé, prix hors norme par rapport au modèle F6 ;
+  \item \textbf{gravité faible} : absence de photo, description de moins de 80 caractères, moins de deux équipements renseignés.
+\end{itemize}
+Les messages sont formulés comme des recommandations (\og Le nombre de chambres mentionné dans la description ne correspond pas aux caractéristiques\fg{} ) et non comme des accusations.
+
+\paragraph{Score de qualité (US5.6).}
+Le score est calculé sur 100 points : description détaillée (30 points), photos (25 points), caractéristiques complètes (20 points), équipements (15 points), avec une pénalité maximale de 10 points liée aux incohérences. Le système produit aussi les points forts et les axes d'amélioration affichés au propriétaire et à l'administrateur.
+
+\subsection{Profil comportemental (US6.4)}
+Chaque recherche effectuée par un utilisateur connecté est enregistrée dans le modèle \texttt{Recherche} (requête, filtres, nombre de résultats, date). Lors du calcul des recommandations, le système collecte les villes recherchées durant les 14 derniers jours et les villes des logements favoris. Si la ville d'une annonce fait partie de ces villes, un bonus explicite de 5 points est ajouté au score et accompagné de la raison \og Ariana correspond à vos recherches récentes\fg{} . Le bonus est plafonné à 100 et n'est jamais appliqué sans explication.
+
+\subsection{Monétisation : Boost et abonnement Pro}
+Deux services payants complètent le modèle économique de la plateforme. Le tableau~\ref{tab:monetisation} résume leurs caractéristiques.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.8cm}p{3.1cm}X@{}}
+\toprule
+\textbf{Service} & \textbf{Tarif et durée} & \textbf{Avantages et règles} \\
+\midrule
+Boost d'annonce & 20 DT pour 7 jours & L'annonce est mise en avant dans la recherche avec un badge \og Featured\fg{} . Réservé à une annonce publiée. Un seul boost actif par annonce. \\
+\addlinespace
+Abonnement Pro & 49 DT pour 30 jours & Annonces illimitées (contre 3 maximum en gratuit), statistiques détaillées par annonce (vues, favoris, conversations, demandes de visite), badge \og Pro\fg{} , réponses prioritaires aux demandes de visite. \\
+\bottomrule
+\end{tabularx}
+\caption{Offres payantes de HOMEY}
+\label{tab:monetisation}
+\end{table}
+
+\paragraph{Fonctionnement des paiements.}
+Le propriétaire paie par D17, Flouci ou virement bancaire, puis déclare la référence de sa transaction. Dès cette déclaration, le service est actif : le boost est visible et le plan Pro est appliqué pour 30 jours. Un administrateur vérifie ensuite le paiement dans la page \og Boost payments\fg{} ou \og Pro subscriptions\fg{} : valider confirme l'encaissement (le service reste actif jusqu'à la date d'expiration) ; refuser arrête le boost ou remet le propriétaire au plan gratuit, avec une notification explicative. L'expiration est calculée à la lecture (\texttt{expire\_le > maintenant}) : aucune tâche planifiée n'est nécessaire.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  st/.style={rectangle, rounded corners=3pt, draw=homeydark, thick, fill=homeysage, font=\scriptsize, align=center,
+    minimum width=2.3cm, minimum height=0.7cm, inner sep=3pt},
+  init/.style={circle, draw=homeydark, fill=homeydark, minimum size=0.22cm, inner sep=0pt}
+]
+\node[init] (start) at (-1.2,0) {};
+\node[st] (attente) at (1.2,0) {En attente\\(à vérifier)};
+\node[st, fill=homeysage!70] (paye) at (5.4,1.0) {Payé / actif};
+\node[st, fill=orange!10] (refuse) at (5.4,-1.0) {Refusé};
+\node[st, fill=homeycream] (expire) at (9.4,0) {Expiré (inactif)};
+\draw[arrow] (start) -- node[above, font=\tiny]{déclaration du paiement} (attente);
+\draw[arrow] (attente) -- node[above, font=\tiny, sloped]{valider} (paye);
+\draw[arrow] (attente) -- node[below, font=\tiny, sloped]{refuser} (refuse);
+\draw[arrow] (paye) -- node[above, font=\tiny]{expire\_le atteint} (expire);
+\draw[arrow] (refuse) -- (expire);
+\node[font=\scriptsize, text=homeygray, align=center] at (4.2,-2.2) {Le service est actif dès la déclaration (statut \og en attente\fg{} ) ; l'admin confirme ou infirme ensuite le paiement.};
+\end{tikzpicture}
+\caption{Cycle de vie d'un paiement Boost ou Pro}
+\label{fig:etats-paiement}
+\end{figure}
+
+\subsection{Qualité, sécurité, intégration continue et déploiement}
+\paragraph{Tests automatisés.}
+Le backend est testé avec pytest et pytest-django ; le frontend avec Vitest et Testing Library. Le tableau~\ref{tab:tests} récapitule les tests par fichier.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{5.2cm}rX@{}}
+\toprule
+\textbf{Fichier de tests} & \textbf{Nombre} & \textbf{Domaine couvert} \\
+\midrule
+\texttt{accounts/tests.py} & 9 & Inscription, rôles, profils, préférences, connexion, \texttt{/me}. \\
+\texttt{listings/tests.py} & 14 & Filtres F1, tri, création, droits, favoris, prix/m\textsuperscript{2}. \\
+\texttt{core/tests.py} & 4 & Favoris, isolation par utilisateur. \\
+\texttt{tests/test\_sprint3.py} & 18 & Modération, signalements, dashboard, suspension. \\
+\texttt{tests/test\_sprint4.py} & 15 & Dataset, modèle F6, estimation, F7, recommandations F2/F8. \\
+\texttt{tests/test\_sprint5.py} & 22 & F3, F4, propositions, groupes, F5, messagerie, notifications. \\
+\texttt{tests/test\_sprint6.py} & 33 & Analyse, qualité, langage naturel, sécurité, responsive. \\
+\texttt{tests/test\_monetisation.py} & 7 & Boost : déclaration, activation, validation, refus, recettes. \\
+\texttt{tests/test\_abonnement\_pro.py} & 8 & Limite gratuite, Pro, statistiques, réponse prioritaire. \\
+\midrule
+\textbf{Total backend} & \textbf{130} & Couverture mesurée : 90 \% (2894 instructions, 295 non couvertes). \\
+\textbf{Frontend (4 fichiers)} & \textbf{9} & \texttt{ListingCard}, \texttt{RequireAuth}, page de recommandations, store d'authentification. \\
+\bottomrule
+\end{tabularx}
+\caption{Tests automatisés du projet}
+\label{tab:tests}
+\end{table}
+
+\paragraph{Intégration continue.}
+Le workflow GitHub Actions s'exécute à chaque envoi sur les branches principales et à chaque demande de fusion. Il comporte deux tâches indépendantes :
+\begin{enumerate}
+  \item \textbf{backend} : installation des dépendances, \texttt{ruff check .}, puis \texttt{pytest --cov=.} ;
+  \item \textbf{frontend} : \texttt{npm ci}, \texttt{npm run lint} (oxlint), \texttt{npm test} (Vitest en mode CI), puis \texttt{npm run build} (TypeScript et Vite).
+\end{enumerate}
+Un échec de lint, de test ou de build bloque la fusion : la qualité est vérifiée avant chaque intégration.
+
+\paragraph{Sécurité.}
+La sécurité repose sur plusieurs couches :
+\begin{itemize}
+  \item \textbf{authentification} : mots de passe chiffrés par Django, jetons JWT d'accès de 30 minutes et de rafraîchissement de 7 jours avec rotation ;
+  \item \textbf{contrôle d'accès} : permissions par rôle (\texttt{IsAdmin}, propriétaire d'une annonce, participant d'une conversation), gardes de routes dans le frontend ;
+  \item \textbf{limitation de débit} : 10 requêtes par minute pour l'authentification, 20 par minute pour les endpoints IA coûteux, 60 par minute pour les anonymes et 300 par minute pour les utilisateurs connectés ;
+  \item \textbf{secrets} : clé secrète, hôtes autorisés, base de données, Redis, numéro de paiement et DSN Sentry lus depuis l'environnement, avec un modèle \texttt{.env.example} non versionné ;
+  \item \textbf{en-têtes de production} : lorsque \texttt{HOMEY\_DEBUG=0}, Django active HSTS, la redirection HTTPS, les cookies \texttt{HttpOnly}, \texttt{X-Frame-Options: DENY} et la protection contre le reniflage de type MIME.
+\end{itemize}
+
+\paragraph{Déploiement.}
+Le déploiement de démonstration est décrit dans le fichier \texttt{docker-compose.yml} et la figure~\ref{fig:architecture} du chapitre~2. Quatre services sont orchestrés :
+\begin{itemize}
+  \item \texttt{db} : PostgreSQL 16 avec volume persistant et test de santé ;
+  \item \texttt{redis} : Redis 7 pour le cache ;
+  \item \texttt{backend} : image Python 3.12, installation des dépendances de production, migrations automatiques puis Gunicorn avec 3 processus ;
+  \item \texttt{frontend} : build Node 22 de la SPA puis service par Nginx, qui transmet \texttt{/api/} au backend et sert les médias.
+\end{itemize}
+Les volumes \texttt{pgdata}, \texttt{redisdata}, \texttt{media} et \texttt{mlmodels} conservent les données entre les redémarrages. La documentation du dépôt décrit aussi le déploiement sur un serveur privé avec HTTPS (certbot) et la sauvegarde quotidienne par \texttt{pg\_dump}.
+
+\subsection{Diagrammes de séquence}
+La figure~\ref{fig:seq-s6-nl} décrit la recherche en langage naturel.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Utilisateur};
+\node[pbox] (fe) at (4.0,0) {Frontend React};
+\node[pbox] (api) at (8.2,0) {API Django};
+\node[pbox] (nl) at (12.2,0) {Extracteur NL};
+\node[pbox] (db) at (15.8,0) {PostgreSQL};
+\foreach \n in {u,fe,api,nl,db} { \draw[dashed, homeygray] (\n.south) -- ++(0,-7.1); }
+\seqmsg{u}{fe}{0.9}{saisit \og appartement meublé à Ariana, moins de 900 DT\fg{} }
+\seqmsg{fe}{api}{1.7}{GET /api/v1/search-natural/?q=\ldots}
+\seqmsg{api}{nl}{2.5}{extraire\_criteres(phrase)}
+\seqret{nl}{api}{3.3}{filtres + explications}
+\seqmsg{api}{db}{4.1}{LogementFilter(filtres) sur les annonces actives}
+\seqret{db}{api}{4.9}{logements correspondants}
+\seqmsg{api}{fe}{5.7}{200 : critères compris + résultats}
+\seqmsg{fe}{u}{6.5}{affiche l'interprétation et les annonces}
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Rechercher en langage naturel (US6.1)\fg{} }
+\label{fig:seq-s6-nl}
+\end{figure}
+
+La figure~\ref{fig:seq-s6-pro} décrit la souscription à l'abonnement Pro et sa vérification par l'administrateur.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (p) at (0,0) {Propriétaire};
+\node[pbox] (fe) at (3.8,0) {Frontend React};
+\node[pbox] (api) at (7.6,0) {API Django};
+\node[pbox] (db) at (11.4,0) {PostgreSQL};
+\node[pbox] (admin) at (15.2,0) {Administrateur};
+\foreach \n in {p,fe,api,db,admin} { \draw[dashed, homeygray] (\n.south) -- ++(0,-8.7); }
+\seqmsg{p}{fe}{0.9}{choisit D17/Flouci/virement et saisit la référence}
+\seqmsg{fe}{api}{1.7}{POST /api/v1/me/abonnement-pro/}
+\seqmsg{api}{db}{2.5}{crée AbonnementPro (49 DT, 30 j, en\_attente)}
+\seqmsg{api}{db}{3.3}{ProfilProprietaire.activer\_pro(expire\_le)}
+\seqmsg{api}{db}{4.1}{notifie les administrateurs}
+\seqret{api}{fe}{4.9}{201 : abonnement + avantages actifs}
+\seqmsg{fe}{p}{5.7}{affiche le plan Pro et la date d'expiration}
+\seqmsg{admin}{db}{6.5}{vérifie le paiement (page \og Pro subscriptions\fg{} )}
+\seqmsg{admin}{api}{7.3}{POST /admin/abonnements-pro/\{id\}/decision/}
+\seqret{api}{admin}{8.1}{200 : payé ou refusé}
+\node[draw=homeygray, dashed, rounded corners=2pt, inner sep=3pt, font=\scriptsize, text width=4.8cm, align=left, anchor=west] at (13.2,-9.7) {Refuser remet le compte au plan gratuit (3 annonces maximum).};
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Souscrire et vérifier l'abonnement Pro\fg{} }
+\label{fig:seq-s6-pro}
+\end{figure}
+
+\subsection{Diagramme de classes}
+La figure~\ref{fig:cls-s6} présente les classes de la monétisation et du suivi comportemental.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\umlclass{boost}{at (0,2.7)}{%
+\textbf{Boost} \\ \hline
++ id : entier \\ + montant : 20 DT \\ + duree\_jours : 7 \\ + methode : d17 | flouci \\ + methode : virement \\ + reference\_paiement : texte \\ + statut : en\_attente | paye \\ + statut : refuse \\ + created\_at, paye\_le \\ + expire\_le : date \\ \hline
++ actif() : booléen}
+\umlclass{log}{at (-7.0,2.6)}{%
+\textbf{Logement} \\ \hline
++ id : entier \\ + titre : texte \\ + prix : entier \\ + statut : \ldots}
+\umlclass{pro}{at (6.0,2.9)}{%
+\textbf{AbonnementPro} \\ \hline
++ id : entier \\ + montant : 49 DT \\ + duree\_jours : 30 \\ + methode \\ + reference\_paiement \\ + statut : en\_attente | paye \\ + statut : refuse \\ + created\_at, paye\_le, expire\_le \\ \hline
++ actif() : booléen}
+\umlclass{prof}{at (6.0,-1.6)}{%
+\textbf{ProfilProprietaire} \\ \hline
++ plan : gratuit | pro \\ + pro\_depuis, pro\_jusqu\_a : date \\ \hline
++ est\_pro() : booléen \\ + activer\_pro(jusqu\_a) \\ + repasser\_gratuit()}
+\umlclass{rec}{at (-7.0,-1.6)}{%
+\textbf{Recherche} \\ \hline
++ id : entier \\ + requete : texte \\ + filtres : JSON \\ + nb\_resultats : entier \\ + created\_at : date}
+\draw[thick, homeydark] (log.east) -- node[pos=0.2, above, font=\tiny]{1} node[pos=0.8, above, font=\tiny]{0..*} (boost.west);
+\draw[thick, homeydark] (pro.south) -- node[left, font=\tiny]{0..*} node[right, font=\tiny]{1} (prof.north);
+\node[font=\scriptsize, text=homeygray, text width=5.2cm, align=left] at (0.2,-4.3) {Un propriétaire peut avoir plusieurs abonnements Pro successifs ; un seul est actif à la fois. Un boost actif est vérifié via \og expire\_le > maintenant\fg{}.};
+\end{tikzpicture}}
+\caption{Diagramme de classes du Sprint 6}
+\label{fig:cls-s6}
+\end{figure}
+
+\section{Interfaces}
+\paragraph{Recherche en langage naturel.}
+La figure~\ref{fig:ui-ai-search} présente la page \og AI search\fg{} : l'utilisateur saisit une phrase, le système affiche les critères compris sous forme de badges (ville, budget, type, chambres, équipements) et les logements correspondants avec leur score.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{ai-search.jpg}
+\caption{Interface \og AI search\fg{} : phrase comprise, critères et résultats}
+\label{fig:ui-ai-search}
+\end{figure}
+
+\paragraph{Abonnement Pro du propriétaire.}
+La figure~\ref{fig:ui-owner-pro} montre la page \og Pro plan\fg{} d'un propriétaire abonné : avantages, date d'expiration, limite du plan gratuit, statistiques détaillées par annonce (vues, favoris, personnes intéressées, demandes de visite) et réponse prioritaire.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{owner-pro.jpg}
+\caption{Interface \og Pro plan\fg{} du propriétaire}
+\label{fig:ui-owner-pro}
+\end{figure}
+
+\paragraph{Vérification des paiements Boost.}
+La figure~\ref{fig:ui-admin-boosts} présente la page \og Boost payments\fg{} de l'administration : recettes encaissées, boosts actifs, paiements à vérifier et liste des demandes avec le logement, le montant et la référence.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{admin-boosts.jpg}
+\caption{Interface \og Boost payments\fg{} : vérification des paiements}
+\label{fig:ui-admin-boosts}
+\end{figure}
+
+\paragraph{Vérification des abonnements Pro.}
+La figure~\ref{fig:ui-admin-pro} présente la page \og Pro subscriptions\fg{} : recettes, comptes Pro actifs, paiements à vérifier et liste des abonnements.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{admin-pro.jpg}
+\caption{Interface \og Pro subscriptions\fg{} : abonnements et recettes}
+\label{fig:ui-admin-pro}
+\end{figure}
+
+\paragraph{Statistiques de la plateforme.}
+La figure~\ref{fig:ui-admin-stats} montre la page \og Statistics\fg{} du tableau de bord d'administration, qui regroupe les indicateurs d'activité et les données de modération et de qualité.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{admin-statistics.jpg}
+\caption{Interface \og Statistics\fg{} : indicateurs de la plateforme}
+\label{fig:ui-admin-stats}
+\end{figure}
+
+\section{Conclusion}
+Ce dernier sprint a complété la plateforme avec la recherche en langage naturel, la description assistée, l'analyse automatique des annonces, le score de qualité et le profil comportemental. Il a également ajouté les deux offres payantes (Boost et Pro), la limitation du plan gratuit, les statistiques détaillées et la réponse prioritaire. La qualité est assurée par 130 tests backend, 9 tests frontend, une couverture de 90 \% et une intégration continue complète. Le déploiement conteneurisé (PostgreSQL, Redis, Gunicorn, Nginx) rend l'application reproductible. La conclusion générale dresse le bilan de l'ensemble du projet.

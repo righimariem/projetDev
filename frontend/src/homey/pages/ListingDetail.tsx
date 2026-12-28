@@ -59,6 +59,7 @@ export default function ListingDetailPage() {
   }
 
   const owner = users.find((u) => u.id === listing.ownerId)
+  const showMatch = Boolean(user)
   const saved = favorites.includes(listing.id)
   const { score, reasons } = scoreListing(listing, prefs)
   const quality = analyzeListing(listing)
@@ -194,6 +195,7 @@ export default function ListingDetailPage() {
             </div>
           </div>
 
+          {showMatch && (
           <div className="mt-8 rounded-2xl border border-line bg-[#f7f4ec] p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-5">
               <div className="relative">
@@ -227,6 +229,7 @@ export default function ListingDetailPage() {
               </Link>
             </div>
           </div>
+          )}
 
           <div className="mt-6 rounded-2xl border border-line bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -260,9 +263,11 @@ export default function ListingDetailPage() {
                   <p className="font-display text-[36px] leading-none">{money(listing.rent)}</p>
                   <p className="text-[9.5px] tracking-[0.1em] text-muted uppercase">per month</p>
                 </div>
-                <Badge tone="green">
-                  <Sparkles size={10} /> {score}% match
-                </Badge>
+                {showMatch && (
+                  <Badge tone="green">
+                    <Sparkles size={10} /> {score}% match
+                  </Badge>
+                )}
               </div>
 
               <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#faf8f1] p-3">
@@ -355,7 +360,11 @@ export default function ListingDetailPage() {
           </div>
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {similar.map((l) => (
-              <ListingCard key={l.id} listing={l} score={scoreListing(l, prefs).score} />
+              <ListingCard
+                key={l.id}
+                listing={l}
+                score={showMatch ? scoreListing(l, prefs).score : undefined}
+              />
             ))}
           </div>
         </section>

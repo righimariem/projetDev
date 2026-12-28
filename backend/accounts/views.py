@@ -1,6 +1,10 @@
 from datetime import timedelta
+import logging
+import secrets
+import string
 
 from django.conf import settings
+from django.core.mail import send_mail
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Count, Sum
@@ -80,6 +84,76 @@ class TokenRefreshView(BaseTokenRefreshView):
         except ObjectDoesNotExist:
             return Response({'detail': 'Session expirée ou compte supprimé.'},
                             status=status.HTTP_401_UNAUTHORIZED)
+
+
+class ForgotPasswordView(APIView):
+    """POST /auth/forgot-password/ — envoie un nouveau mot de passe par email.
+
+    Un mot de passe temporaire est généré, enregistré (haché) et envoyé à
+    l'adresse du compte. La réponse est identique que le compte existe ou non,
+    pour ne pas révéler quelles adresses sont inscrites.
+    """
+
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth'
+
+    def post(self, request):
+        email = str(request.data.get('email', '')).strip()
+        if not email:
+            return Response(
+                {'detail': 'Saisissez votre adresse email.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # Aucun serveur mail configuré (backend console par défaut) : on le dit
+        # clairement au lieu de changer le mot de passe sans prévenir personne.
+        backend = getattr(settings, 'EMAIL_BACKEND', '')
+        if backend.endswith('console.EmailBackend') or (
+            backend.endswith('smtp.EmailBackend') and not settings.EMAIL_HOST
+        ):
+            return Response(
+                {'detail': 'L’envoi d’emails n’est pas configuré sur le serveur. '
+                           'Définissez HOMEY_EMAIL_HOST, HOMEY_EMAIL_USER et '
+                           'HOMEY_EMAIL_PASSWORD (voir .env.example).'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        user = get_user_model().objects.filter(email__iexact=email).first()
+        if user is not None:
+            alphabet = string.ascii_letters + string.digits
+            nouveau = ''.join(secrets.choice(alphabet) for _ in range(10))
+            try:
+                # On envoie l'email AVANT d'enregistrer le mot de passe : si
+                # l'envoi échoue, le compte garde son ancien mot de passe.
+                send_mail(
+                    'Homey — nouveau mot de passe',
+                    (
+                        f'Bonjour {user.first_name or user.username},\n\n'
+                        'Vous avez demandé à réinitialiser votre mot de passe Homey.\n'
+                        f'Votre nouveau mot de passe temporaire est : {nouveau}\n\n'
+                        'Connectez-vous avec ce mot de passe, puis changez-le depuis '
+                        'votre profil.\n\n'
+                        'Si vous n êtes pas à l origine de cette demande, contactez '
+                        'l équipe Homey.'
+                    ),
+                    getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@homey.tn'),
+                    [user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    'Échec de l envoi de l email de mot de passe oublié')
+                return Response(
+                    {'detail': 'L’email n’a pas pu être envoyé. Réessayez plus tard.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            user.set_password(nouveau)
+            user.save(update_fields=['password'])
+        return Response({
+            'detail': (
+                'Si un compte existe avec cette adresse, un email contenant un '
+                'nouveau mot de passe vient d être envoyé.'
+            )
+        })
 
 
 class MeView(generics.RetrieveUpdateAPIView):

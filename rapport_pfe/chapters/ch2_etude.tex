@@ -1,0 +1,322 @@
+% =====================================================================
+%  Chapitre 2 — Étude préalable
+% =====================================================================
+\chapter{Étude préalable}
+\minitoc
+
+\section{Introduction}
+Ce chapitre pose les bases du projet. Il identifie d'abord les acteurs et les besoins, fonctionnels et non fonctionnels, de la plateforme. Il décrit ensuite le pilotage du projet avec Scrum : la méthodologie, les rôles de l'équipe, le backlog du produit et la planification des six sprints. Il présente enfin l'environnement de travail et l'architecture générale retenue pour HOMEY.
+
+\section{Spécification des besoins}
+\subsection{Identification des acteurs}
+L'analyse des besoins a permis d'identifier trois acteurs principaux, présentés dans le tableau~\ref{tab:acteurs}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.8cm}p{4.2cm}X@{}}
+\toprule
+\textbf{Acteur} & \textbf{Rôle} & \textbf{Fonctionnalités principales} \\
+\midrule
+Locataire & Cherche un logement ou un colocataire. & Recherche avec filtres et langage naturel, recommandations expliquées, favoris, colocation et matching, groupes, messagerie, demandes de visite, notifications, estimation de prix. \\
+\addlinespace
+Propriétaire & Publie et gère ses annonces. & Création et modification d'annonces, photos, soumission à validation, suivi des annonces, demandes de visite, messagerie, boost et abonnement Pro, statistiques. \\
+\addlinespace
+Administrateur & Supervise et modère la plateforme. & Validation ou refus des annonces avec justification, gestion et suspension des comptes, traitement des signalements, alertes IA (prix inhabituels, incohérences), vérification des paiements Boost et Pro, tableau de bord. \\
+\bottomrule
+\end{tabularx}
+\caption{Acteurs du système}
+\label{tab:acteurs}
+\end{table}
+
+Chaque acteur dispose d'un espace adapté : le site public pour la consultation et la recherche, l'espace propriétaire (\texttt{/owner}) et l'espace d'administration (\texttt{/admin}). Les droits sont contrôlés à la fois côté interface, par des gardes de routes, et côté serveur, par des permissions liées au rôle.
+
+\subsection{Besoins fonctionnels}
+Les besoins fonctionnels décrivent les fonctionnalités attendues de la plateforme. Ils sont regroupés par module :
+\begin{itemize}
+  \item \textbf{Compte et accès} : inscription en tant que locataire ou propriétaire, connexion et déconnexion, gestion du profil, définition des préférences de logement et de colocation, accès séparé pour l'administrateur ;
+  \item \textbf{Gestion des annonces} : création, modification, suppression et archivage d'une annonce, ajout de plusieurs photos, soumission à validation, suivi du statut, mise en avant payante (Boost) ;
+  \item \textbf{Recherche et consultation} : consultation publique des annonces, filtres multicritères (ville, quartier, type, budget, chambres, surface, équipements, disponibilité, caution incluse), tri et pagination, favoris, contact du propriétaire et demande de visite ;
+  \item \textbf{Administration} : gestion des utilisateurs, suspension et réactivation, file des annonces en attente, décision de modération avec justification, signalements, tableau de bord statistique, file des alertes IA ;
+  \item \textbf{Intelligence artificielle} : recherche en langage naturel, recommandations expliquées, estimation de prix, détection des prix inhabituels, analyse automatique des annonces (incohérences et score de qualité), description assistée ;
+  \item \textbf{Colocation} : préférences de colocation, suggestions de colocataires avec score et explications, propositions de matching, création et gestion de groupes, recommandations pour le groupe, budget combiné ;
+  \item \textbf{Communication} : messagerie directe, conversation de groupe, demandes de visite, notifications et centre de notifications avec compteur de non-lus ;
+  \item \textbf{Monétisation} : boost d'une annonce (20 DT pour 7 jours), abonnement Pro propriétaire (49 DT pour 30 jours), vérification des paiements par l'administrateur.
+\end{itemize}
+
+\subsection{Besoins non fonctionnels}
+Les besoins non fonctionnels fixent les exigences de qualité et les contraintes techniques du système. Ils sont résumés dans le tableau~\ref{tab:bnf}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Besoin} & \textbf{Description} \\
+\midrule
+Sécurité & Mots de passe chiffrés, jetons JWT à durée limitée avec renouvellement, contrôle des accès par rôle, limitation du nombre de requêtes, secrets hors du code, en-têtes de sécurité en production. \\
+Performance & Recherche et pages réactives, pagination des résultats, index sur les champs \texttt{ville}, \texttt{prix}, \texttt{chambres} et \texttt{surface}, cache Redis en production. \\
+Fiabilité & Données persistées dans une base relationnelle, transactions, validation des entrées, tests automatisés côté backend et côté frontend. \\
+Ergonomie et responsive & Interface claire, en anglais, adaptée au mobile, à la tablette et à l'ordinateur (Tailwind CSS). \\
+Maintenabilité & Découpage en applications Django et en modules frontend, nommage cohérent, code formaté et vérifié par des linters. \\
+Évolutivité & Ajout de nouvelles fonctionnalités sans modifier l'architecture : applications et services séparés, modèles ML versionnés et remplaçables. \\
+Confidentialité & Conversations privées limitées à leurs participants ; données d'analyse réservées au propriétaire et à l'administrateur. \\
+\end{tabularx}
+\caption{Besoins non fonctionnels}
+\label{tab:bnf}
+\end{table}
+
+\section{Pilotage du projet avec Scrum}
+\subsection{La méthodologie Scrum}
+Scrum est une méthode de gestion de projet agile qui organise le développement en cycles courts et réguliers, appelés sprints. Elle favorise une planification dynamique, une collaboration continue et une amélioration progressive du produit. À la fin de chaque sprint, une revue permet de présenter le résultat et une rétrospective permet à l'équipe d'identifier ce qu'elle peut améliorer pour le sprint suivant.
+
+Le projet HOMEY a été découpé en six sprints de deux semaines, soit douze semaines au total. Chaque sprint suit le même déroulement, illustré par la figure~\ref{fig:scrum} :
+\begin{enumerate}
+  \item le \textbf{Product Backlog} contient toutes les fonctionnalités attendues, classées par priorité ;
+  \item le \textbf{Sprint Planning} sélectionne les éléments à réaliser pendant le sprint ;
+  \item le \textbf{Sprint Backlog} détaille les tâches prévues ;
+  \item pendant le sprint, un \textbf{Daily Scrum} de 24 heures au plus permet de synchroniser l'équipe ;
+  \item le sprint produit un \textbf{incrément} fonctionnel et testé ;
+  \item la \textbf{Sprint Review} présente le résultat, puis la \textbf{Sprint Retrospective} prépare le sprint suivant.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.95\textwidth}{!}{\input{figures/scrum}}
+\caption{Processus Scrum appliqué au projet}
+\label{fig:scrum}
+\end{figure}
+
+\subsection{Les acteurs Scrum}
+Les rôles de l'équipe Scrum sont répartis dans le tableau~\ref{tab:scrum}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}p{2.6cm}X@{}}
+\toprule
+\textbf{Rôle} & \textbf{Membre(s)} & \textbf{Mission} \\
+\midrule
+Product Owner & Mariem & Donne la vision produit, rédige et priorise le Product Backlog, valide les livrables. \\
+Scrum Master & Salma & Prépare le sprint planning, veille au respect du cadre Scrum et lève les obstacles. \\
+Development Team & Salma, Mariem et Mayssa & Conception, développement, tests et documentation du produit. \\
+\bottomrule
+\end{tabularx}
+\caption{Acteurs Scrum du projet}
+\label{tab:scrum}
+\end{table}
+
+\subsection{Backlog du produit}
+Le backlog du produit regroupe les besoins sous forme de \textit{user stories} réparties en dix épics (EPIC 1 à EPIC 10). Chaque élément porte une priorité (MUST, SHOULD ou COULD) et une estimation en points de story (SP). Le tableau~\ref{tab:backlog} présente le backlog complet, repris du cahier des charges et de la présentation du projet.
+
+{\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}p{0.8cm}p{2.4cm}p{8.8cm}p{1.15cm}p{0.55cm}@{}}
+\caption{Backlog du produit HOMEY}
+\label{tab:backlog}\\
+\toprule
+\textbf{ID} & \textbf{Épic} & \textbf{User story} & \textbf{Priorité} & \textbf{SP} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Épic} & \textbf{User story} & \textbf{Priorité} & \textbf{SP} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r@{}}{\itshape suite page suivante} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\multicolumn{5}{@{}l}{\textbf{EPIC 1 -- Authentification / Profil}} \\
+US1.1 & Authentification & En tant que visiteur, je veux créer un compte Locataire ou Propriétaire afin d'accéder aux fonctionnalités adaptées à mon rôle. & MUST & 3 \\
+US1.2 & & En tant qu'utilisateur, je veux me connecter et me déconnecter afin d'accéder à mon espace personnel de manière sécurisée. & MUST & 2 \\
+US1.3 & & En tant qu'utilisateur, je veux réinitialiser mon mot de passe afin de récupérer l'accès à mon compte. & MUST & 3 \\
+US1.4 & & En tant qu'utilisateur, je veux modifier mon mot de passe afin de maintenir la sécurité de mon compte. & SHOULD & 2 \\
+US1.5 & & En tant qu'utilisateur, je veux gérer mon profil afin de maintenir mes informations personnelles à jour. & MUST & 3 \\
+US1.6 & & En tant que locataire, je veux définir mes préférences de logement afin qu'elles soient utilisées par le système de recommandation. & MUST & 5 \\
+US1.7 & & En tant qu'administrateur, je veux disposer d'un accès séparé afin que seules les personnes autorisées puissent accéder aux fonctions d'administration. & MUST & 3 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 2 -- Logements}} \\
+US2.1 & Logements & En tant que propriétaire, je veux créer une annonce de logement avec toutes ses caractéristiques afin de proposer mon bien. & MUST & 5 \\
+US2.2 & & En tant que propriétaire, je veux ajouter plusieurs photos à mon annonce afin de présenter correctement le logement. & MUST & 5 \\
+US2.3 & & En tant que propriétaire, je veux modifier mon annonce afin de maintenir ses informations à jour. & MUST & 3 \\
+US2.4 & & En tant que propriétaire, je veux supprimer ou archiver une annonce afin de gérer mes logements. & SHOULD & 2 \\
+US2.5 & & En tant que propriétaire, je veux consulter mes annonces et leur statut afin de suivre leur évolution. & MUST & 3 \\
+US2.6 & & En tant que propriétaire, je veux soumettre mon annonce à validation afin qu'elle soit vérifiée avant publication. & MUST & 5 \\
+US2.7 & & En tant que propriétaire, je veux marquer un logement comme loué afin qu'il ne soit plus proposé aux utilisateurs. & MUST & 2 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 3 -- Consultation / Recherche}} \\
+US3.1 & Consultation & En tant que visiteur, je veux consulter les logements publiés afin de découvrir les offres disponibles. & MUST & 3 \\
+US3.2 & & En tant que visiteur, je veux consulter les détails d'un logement afin de décider s'il correspond à mes besoins. & MUST & 3 \\
+US3.3 & & En tant qu'utilisateur, je veux rechercher des logements avec plusieurs filtres afin de trouver rapidement les offres correspondant à mes critères. & MUST & 5 \\
+US3.4 & & En tant qu'utilisateur, je veux trier et paginer les résultats afin de faciliter leur consultation. & SHOULD & 2 \\
+US3.5 & & En tant qu'utilisateur connecté, je veux ajouter ou retirer des logements de mes favoris afin de retrouver facilement les offres intéressantes. & SHOULD & 3 \\
+US3.6 & & En tant que locataire, je veux contacter un propriétaire afin d'obtenir des informations supplémentaires sur un logement. & MUST & 3 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 4 -- Administration}} \\
+US4.1 & Administration & En tant qu'administrateur, je veux gérer les utilisateurs et propriétaires afin de contrôler les comptes de la plateforme. & MUST & 3 \\
+US4.2 & & En tant qu'administrateur, je veux suspendre, bloquer ou réactiver un compte afin de gérer les utilisateurs problématiques. & SHOULD & 3 \\
+US4.3 & & En tant qu'administrateur, je veux consulter les annonces en attente afin de les vérifier avant publication. & MUST & 2 \\
+US4.4 & & En tant qu'administrateur, je veux accepter ou refuser une annonce avec une justification afin de contrôler les logements publiés. & MUST & 5 \\
+US4.5 & & En tant qu'utilisateur, je veux signaler une annonce ou un comportement suspect afin d'améliorer la sécurité de la plateforme. & SHOULD & 3 \\
+US4.6 & & En tant qu'administrateur, je veux traiter les signalements afin de prendre les mesures nécessaires. & SHOULD & 5 \\
+US4.7 & & En tant qu'administrateur, je veux consulter un tableau de bord statistique afin de suivre l'activité de la plateforme. & SHOULD & 8 \\
+US4.8 & & En tant qu'administrateur, je veux consulter les alertes générées par l'IA afin de décider après vérification si une action est nécessaire. & SHOULD & 3 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 5 -- IA / Annonces}} \\
+US5.1 & IA / Annonces & En tant que propriétaire, je veux générer une description assistée par IA à partir des informations et photos de mon logement afin de créer plus facilement mon annonce. & SHOULD & 8 \\
+US5.2 & & En tant que propriétaire, je veux analyser les photos de mon logement avec l'IA afin d'identifier les pièces présentes. & SHOULD & 13 \\
+US5.3 & & En tant qu'administrateur, je veux être alerté lorsqu'une incohérence potentielle est détectée entre le texte, les caractéristiques et les photos afin de pouvoir vérifier l'annonce. & SHOULD & 8 \\
+US5.4 & & En tant que système, je veux lancer automatiquement l'analyse IA lors de la soumission d'une annonce afin que l'administrateur dispose des résultats lors de sa vérification. & MUST & 5 \\
+US5.5 & & En tant qu'administrateur, je veux être alerté lorsqu'un prix semble anormal par rapport aux logements similaires afin de pouvoir effectuer une vérification. & COULD & 8 \\
+US5.6 & & En tant que propriétaire, je veux consulter un score de qualité de mon annonce afin d'améliorer sa qualité avant publication. & COULD & 5 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 6 -- Recherche intelligente}} \\
+US6.1 & Recherche intelligente & En tant que locataire, je veux décrire ma recherche en langage naturel afin que l'IA transforme mes besoins en critères de recherche. & SHOULD & 8 \\
+US6.2 & & En tant que locataire, je veux recevoir des logements recommandés et classés selon mes besoins afin de trouver plus rapidement un logement adapté. & MUST & 13 \\
+US6.3 & & En tant que locataire, je veux comprendre pourquoi un logement m'est recommandé afin de pouvoir évaluer la pertinence de la recommandation. & SHOULD & 3 \\
+US6.4 & & En tant que locataire, je veux que mes recherches, favoris et comportements soient pris en compte afin d'améliorer les recommandations. & COULD & 5 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 7 -- Matching / Colocation}} \\
+US7.1 & Matching / Colocation & En tant que locataire, je veux choisir si je cherche un logement seul, une colocation ou si je suis indécis afin d'activer les fonctionnalités adaptées. & MUST & 3 \\
+US7.2 & & En tant que locataire, je veux définir mes critères de colocation afin de trouver des personnes compatibles avec mon mode de vie. & MUST & 5 \\
+US7.3 & & En tant que locataire, je veux obtenir des colocataires compatibles avec un score afin de choisir les profils les plus adaptés. & MUST & 13 \\
+US7.4 & & En tant que locataire, je veux comprendre mon score de compatibilité afin de connaître les critères communs et divergents. & SHOULD & 3 \\
+US7.5 & & En tant que locataire, je veux accepter ou refuser une proposition de matching afin de contrôler mes mises en relation. & MUST & 3 \\
+US7.6 & & En tant que propriétaire, je veux voir les profils compatibles avec mon logement afin de trouver des locataires correspondant à ses caractéristiques. & COULD & 8 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 8 -- Groupes de colocation}} \\
+US8.1 & Groupes de colocation & En tant que locataire, je veux créer un groupe de colocation afin de réunir les personnes avec lesquelles je souhaite chercher un logement. & MUST & 5 \\
+US8.2 & & En tant que locataire, je veux choisir un logement puis inviter un colocataire compatible afin de constituer une colocation. & MUST & 8 \\
+US8.3 & & En tant que locataire, je veux trouver un colocataire avant de chercher un logement afin de rechercher ensuite un logement adapté au groupe. & MUST & 8 \\
+US8.4 & & En tant que groupe, je veux recevoir des logements recommandés selon les préférences de tous les membres afin de trouver un logement adapté au groupe. & SHOULD & 8 \\
+US8.5 & & En tant que membre, je veux quitter ou dissoudre un groupe de colocation afin de gérer son cycle de vie. & SHOULD & 3 \\
+US8.6 & & En tant que groupe, je veux rechercher un troisième colocataire selon sa compatibilité avec tous les membres afin de former un groupe cohérent. & SHOULD & 13 \\
+US8.7 & & En tant que propriétaire, je veux gérer un logement destiné à plusieurs colocataires afin de proposer plusieurs places disponibles. & COULD & 8 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 9 -- Communication / Notifications}} \\
+US9.1 & Communication & En tant que locataire, je veux discuter avec le propriétaire afin d'obtenir des informations sur le logement. & SHOULD & 8 \\
+US9.2 & & En tant que colocataire, je veux discuter avec les autres colocataires après un matching accepté afin de préparer la colocation. & SHOULD & 5 \\
+US9.3 & & En tant que membre, je veux participer à une conversation de groupe afin de communiquer avec les autres membres. & COULD & 3 \\
+US9.4 & & En tant que locataire, je veux recevoir des notifications concernant les logements, matchings, invitations et messages afin de ne manquer aucune information importante. & SHOULD & 5 \\
+US9.5 & & En tant que propriétaire, je veux recevoir des notifications concernant mes annonces, demandes et messages afin de suivre mon activité. & SHOULD & 3 \\
+US9.6 & & En tant qu'utilisateur, je veux disposer d'un centre de notifications avec un compteur non lu afin de gérer mes notifications. & COULD & 2 \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textbf{EPIC 10 -- Qualité / Projet}} \\
+US10.1 & Qualité / Projet & En tant qu'équipe, je veux mettre en place le dépôt Git, les environnements et la CI/CD afin de travailler de façon synchronisée. & MUST & 5 \\
+US10.2 & & En tant qu'équipe, je veux que l'application soit responsive afin qu'elle fonctionne sur ordinateur et mobile. & MUST & 5 \\
+US10.3 & & En tant qu'équipe, je veux réaliser des tests unitaires, d'intégration et d'acceptation afin de vérifier la qualité de l'application. & MUST & 8 \\
+US10.4 & & En tant qu'équipe, je veux déployer l'application afin de disposer d'un environnement de démonstration. & MUST & 5 \\
+US10.5 & & En tant qu'équipe, je veux rédiger le rapport final en LaTeX afin de présenter le projet de manière structurée. & MUST & 5 \\
+\end{longtable}
+}
+
+\subsection{Planification des sprints}
+Le backlog est réparti sur six sprints de deux semaines. Le tableau~\ref{tab:sprints} présente la période, l'objectif et les principales fonctionnalités de chaque sprint ; la figure~\ref{fig:planning} en donne une vue chronologique.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.25cm}p{1.55cm}p{3.1cm}X@{}}
+\toprule
+\textbf{Sprint} & \textbf{Période} & \textbf{Thème} & \textbf{Fonctionnalités principales} \\
+\midrule
+1 & Sem. 1--2 & Fondations, authentification \& profils & Dépôt Git et environnements, rôles, authentification JWT, profils, préférences de logement, espace admin séparé. \\
+2 & Sem. 3--4 & Gestion \& recherche des logements & Annonces et photos, soumission, recherche multicritères (F1), tri et pagination, favoris, demande de visite, espace propriétaire. \\
+3 & Sem. 5--6 & Administration \& validation & File de modération, décision avec justification, gestion et suspension des comptes, signalements, tableau de bord, file des alertes IA. \\
+4 & Sem. 7--8 & IA \& recherche intelligente & Estimation de prix (F6), détection des prix inhabituels (F7), recommandations expliquées (F2/F8), analyse des annonces. \\
+5 & Sem. 9--10 & Colocation, matching \& communication & Préférences de colocation (F3), matching (F4), groupes et budget combiné (F5), messagerie directe et de groupe, notifications. \\
+6 & Sem. 11--12 & IA avancée, monétisation, qualité \& déploiement & Recherche en langage naturel, description assistée, analyse automatique et qualité, Boost et Pro, tests, CI/CD, Docker, rapport LaTeX. \\
+\bottomrule
+\end{tabularx}
+\caption{Planification des sprints}
+\label{tab:sprints}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{\input{figures/planning}}
+\caption{Planning des six sprints sur douze semaines}
+\label{fig:planning}
+\end{figure}
+
+\section{Environnement de travail}
+\subsection{Environnement matériel}
+Le projet a été développé sur les postes personnels des trois membres de l'équipe, fonctionnant sous Windows. L'application est multiplateforme : le frontend s'exécute dans un navigateur, le backend dans un environnement Python et le déploiement de démonstration repose sur des conteneurs Linux. Ce choix nous a permis de travailler chacune sur sa machine tout en partageant le même dépôt Git et le même environnement conteneurisé.
+
+\subsection{Environnement logiciel}
+Les outils et technologies utilisés dans le projet sont résumés dans le tableau~\ref{tab:outils}. Le choix de chaque outil a été guidé par sa disponibilité en open source, sa documentation et sa pertinence par rapport aux besoins du projet.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.1cm}p{4.3cm}X@{}}
+\toprule
+\textbf{Outil / technologie} & \textbf{Rôle dans le projet} & \textbf{Pourquoi ce choix} \\
+\midrule
+Visual Studio Code & Éditeur de code & Léger, extensions Python et TypeScript, terminal et débogueur intégrés. \\
+Git et GitHub & Gestion des versions et dépôt distant & Suivi de l'historique, travail en équipe, revue du code, intégration continue. \\
+GitHub Actions & Intégration continue (CI/CD) & Exécute automatiquement le lint, les tests et le build à chaque modification. \\
+JIRA & Gestion du backlog et des sprints & Planification, suivi de l'avancement et priorisation des user stories. \\
+Django 6 et Django REST Framework & Backend et API REST & ORM relationnel, admin intégré, permissions et sérialisation robustes. \\
+SimpleJWT & Authentification par jetons & Jetons d'accès courts (30 min) et de rafraîchissement (7 jours) avec rotation. \\
+React 19, Vite et TypeScript & Frontend (single page application) & Composants réutilisables, typage strict, compilation rapide. \\
+Tailwind CSS 4 & Mise en forme et responsive & Mise en page rapide et cohérente sur mobile, tablette et ordinateur. \\
+TanStack Query, Zustand et Axios & État serveur, état de session, appels API & Cache des requêtes, session persistée, intercepteur JWT côté client. \\
+PostgreSQL 16 et Redis 7 & Base de données et cache (production) & Base relationnelle transactionnelle ; cache rapide pour les données répétées. \\
+SQLite & Base de données de développement & Installation immédiate, sans serveur, pour le travail local et les tests. \\
+scikit-learn, LightGBM, pandas, joblib & Apprentissage automatique (F6, F2, F4) & Pipelines reproductibles, modèles exportés en fichiers \texttt{joblib}. \\
+Matplotlib et ReportLab & Analyse et rapports du modèle F6 & Génération des graphiques et des rapports d'évaluation du modèle. \\
+pytest et pytest-django & Tests automatisés du backend & Tests d'API, de modèles et de services, mesure de couverture. \\
+Vitest et Testing Library & Tests automatisés du frontend & Tests des composants, du store et des pages dans un environnement simulé. \\
+Ruff et oxlint & Analyse statique du code & Détection rapide des erreurs et des imports inutilisés. \\
+Docker et Docker Compose & Conteneurisation et déploiement & Environnement de démonstration reproductible (base, cache, backend, frontend). \\
+Gunicorn et Nginx & Serveur d'application et serveur web & Backend Python en production, service de la SPA et proxy inverse vers l'API. \\
+LaTeX (Tectonic / Overleaf) & Rédaction du rapport & Mise en page professionnelle, gestion des figures, tableaux et références. \\
+\bottomrule
+\end{tabularx}
+\caption{Outils et technologies utilisés}
+\label{tab:outils}
+\end{table}
+
+\paragraph{Choix du backend.}
+Django et Django REST Framework ont été retenus pour leur écosystème mature, leur administration intégrée et leur ORM adapté à un modèle de données riche (utilisateurs, annonces, matching, messagerie, modération). L'ensemble des fonctionnalités est organisé en six applications : \texttt{accounts}, \texttt{listings}, \texttt{matching}, \texttt{ai}, \texttt{messaging} et \texttt{core}. L'API est préfixée par \texttt{/api/v1/} et protégée par des jetons JWT.
+
+\paragraph{Choix du frontend.}
+Le frontend est une application monopage (SPA) développée avec React 19, Vite et TypeScript. TanStack Query gère le cache des requêtes vers l'API, Zustand conserve la session et l'état de l'application, et Axios centralise les appels avec l'intercepteur JWT. L'interface est rédigée en anglais et utilise Tailwind CSS pour s'adapter aux différentes tailles d'écran.
+
+\paragraph{Choix de l'IA.}
+Les modèles sont intégrés directement au backend Python, sans service externe : les mêmes bibliothèques (pandas, scikit-learn, LightGBM) servent à l'expérimentation, à l'entraînement et à la prédiction. Les modèles sont exportés en fichiers \texttt{joblib} accompagnés d'un fichier de métadonnées JSON, ce qui permet de les versionner et de les remplacer sans modifier le code des vues.
+
+\section{Architecture générale de la plateforme}
+HOMEY repose sur une architecture trois tiers : une couche de présentation (le navigateur), une couche de traitement (l'API Django) et une couche de données (PostgreSQL et Redis), complétée par un module d'intelligence artificielle. La figure~\ref{fig:architecture} présente cette architecture.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{\input{figures/architecture}}
+\caption{Architecture générale de HOMEY}
+\label{fig:architecture}
+\end{figure}
+
+\paragraph{Le client.}
+L'utilisateur accède à l'application depuis son navigateur. La SPA React charge l'interface, applique les styles, affiche les pages publiques, l'espace propriétaire ou l'espace d'administration, et envoie les requêtes HTTP à l'API. Les jetons JWT sont stockés dans le navigateur et ajoutés automatiquement aux requêtes ; un intercepteur renouvelle le jeton d'accès lorsqu'il expire.
+
+\paragraph{Le serveur web et l'API.}
+Nginx sert les fichiers statiques de la SPA et transmet les appels \texttt{/api/} et \texttt{/media/} au backend. L'API REST, exécutée par Gunicorn en production, est organisée en six applications :
+\begin{itemize}
+  \item \texttt{accounts} : comptes, rôles, profils, préférences, abonnement Pro et statistiques propriétaire ;
+  \item \texttt{listings} : annonces, photos, équipements, modération, recherche multicritères, Boost et recherche en langage naturel ;
+  \item \texttt{matching} : préférences de colocation, suggestions, propositions de matching, groupes et recommandations de groupe ;
+  \item \texttt{ai} : estimation de prix, détection d'anomalies, recommandations, analyses d'annonces et description assistée ;
+  \item \texttt{messaging} : conversations directes et de groupe, demandes de visite et notifications ;
+  \item \texttt{core} : favoris, signalements et tableau de bord d'administration.
+\end{itemize}
+
+\paragraph{Les données et l'IA.}
+La base PostgreSQL stocke toutes les données : comptes, annonces, photos, propositions, groupes, messages, notifications, analyses et paiements. Redis est utilisé comme cache en production. Le module \texttt{ml/} contient les jeux de données, les scripts d'entraînement, les modèles (\texttt{prix.joblib}, \texttt{matching\_logement.joblib}, \texttt{matching\_coloc.joblib}) et les services de prédiction. Les vues des applications \texttt{ai}, \texttt{accounts} et \texttt{matching} appellent ces services pour produire les scores, les estimations et les explications.
+
+\paragraph{Déploiement.}
+Le dépôt fournit un fichier \texttt{docker-compose.yml} qui décrit quatre services : la base PostgreSQL 16, le cache Redis 7, le backend (image Python 3.12 avec Gunicorn et trois processus) et le frontend (build Node 22 servi par Nginx). Des volumes persistants conservent les données de la base, le cache, les médias et les modèles. Les secrets sont lus depuis un fichier \texttt{.env} non versionné.
+
+\section{Conclusion}
+Ce chapitre a précisé les acteurs, les besoins fonctionnels et non fonctionnels de HOMEY, ainsi que le cadre de gestion de projet avec Scrum, le backlog complet et la planification des six sprints. Il a également décrit l'environnement matériel et logiciel et l'architecture générale de la plateforme. Les chapitres suivants présentent, sprint par sprint, les spécifications, la conception et les interfaces réalisées.

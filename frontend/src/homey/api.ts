@@ -333,6 +333,47 @@ export interface ApiSuggestion {
   critères_divergents: string[]
 }
 
+export interface ApiGroupMember {
+  id: number
+  user: {
+    id: number
+    username: string
+    first_name: string
+    last_name: string
+    ville: string
+    bio: string
+    avatar: string
+    date_joined: string
+  }
+  statut: 'invite' | 'membre'
+  invite_par: number | null
+  created_at: string
+}
+
+export interface ApiGroup {
+  id: number
+  nom: string
+  cree_par: ApiSuggestion['profil']
+  membres: ApiGroupMember[]
+  groupe_origine?: number | null
+  proprietaire?: number | null
+  created_at: string
+}
+
+export interface ApiGroupInvitation {
+  membre_id: number
+  groupe: ApiGroup
+  invite_par: ApiSuggestion['profil']
+}
+
+export interface ApiGroupReco {
+  logement: ApiListing
+  score: number
+  score_regles?: number
+  modele?: string
+  explications: Array<{ critere: string; points: number; points_max: number; satisfait: boolean; raison: string }>
+}
+
 export interface ApiPublicProfile {
   profil: ApiSuggestion['profil']
   coloc: ApiPrefs
@@ -369,6 +410,9 @@ export const backend = {
     ville?: string
     preferences?: Partial<ApiPrefs>
   }) => api.post<{ access: string; refresh: string; user: ApiUser }>('/auth/register/', payload),
+
+  forgotPassword: (email: string) =>
+    api.post<{ detail: string }>('/auth/forgot-password/', { email }),
 
   me: () => api.get<ApiUser>('/me/'),
   updateMe: (patch: Partial<ApiUser>) => api.patch<ApiUser>('/me/', patch),
@@ -441,6 +485,38 @@ export const backend = {
     api.post<ApiRequest>(`/demandes-visite/${id}/repondre/`, { action }),
 
   suggestions: () => api.get<{ count: number; suggestions: ApiSuggestion[] }>('/colocation/suggestions/'),
+
+  // Groupes de colocation (EPIC 8)
+  groups: () => api.get<ApiGroup[]>('/groupes/'),
+  createGroup: (nom: string) => api.post<ApiGroup>('/groupes/', { nom }),
+  deleteGroup: (id: number) => api.delete(`/groupes/${id}/`),
+  leaveGroup: (id: number) => api.post(`/groupes/${id}/quitter/`),
+  inviteMember: (groupId: number, userId: number) =>
+    api.post(`/groupes/${groupId}/inviter/`, { user_id: userId }),
+  groupInvitations: () =>
+    api.get<{ count: number; invitations: ApiGroupInvitation[] }>('/colocation/invitations/'),
+  respondGroupInvitation: (membreId: number, action: 'accepter' | 'refuser') =>
+    api.post(`/groupes/invitations/${membreId}/repondre/`, { action }),
+  openGroupConversation: (groupeId: number) =>
+    api.post<ApiConversation>('/conversations/', { groupe_id: groupeId }),
+  contactGroupOwner: (groupeId: number, logementId: string, message?: string) =>
+    api.post<ApiConversation>(`/groupes/${groupeId}/contacter/`, {
+      logement_id: logementId,
+      message,
+    }),
+  groupRecommendations: (groupId: number) =>
+    api.get<{
+      groupe: ApiGroup
+      profil_groupe: {
+        budget_total: number | null
+        nb_membres: number
+        ville: string | null
+        chambres: number | null
+        budgets_individuels: number[]
+      }
+      count: number
+      resultats: ApiGroupReco[]
+    }>(`/groupes/${groupId}/recommandations/`),
   publicProfiles: () => api.get<{ count: number; profils: ApiPublicProfile[] }>('/colocation/profils/'),
   proposeMatch: (destinataire_id: number, message?: string) =>
     api.post('/colocation/propositions/', { destinataire_id, message }),

@@ -149,6 +149,9 @@ function AvatarMenu() {
             { to: '/preferences', label: 'My preferences', icon: Settings },
             { to: '/profile?tab=favorites', label: 'Saved homes', icon: Heart },
             { to: '/messages', label: 'Messages', icon: MessageSquare },
+            ...(user.role === 'tenant'
+              ? [{ to: '/groups', label: 'Colocation groups', icon: Users }]
+              : []),
           ].map((item) => (
             <Link
               key={item.to}

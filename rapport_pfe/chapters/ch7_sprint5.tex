@@ -1,0 +1,351 @@
+% =====================================================================
+%  Chapitre 7 — Sprint 5 : Colocation, matching et communication
+% =====================================================================
+\chapter{Sprint 5 : Colocation, matching et communication}
+\minitoc
+
+\section{Introduction}
+La colocation occupe une place centrale dans HOMEY. Ce cinquième sprint ajoute tout le parcours de colocation : définition des critères de colocation (F3), suggestions de colocataires compatibles avec un score expliqué (F4), propositions de matching, création et gestion de groupes, recommandations pour le groupe avec budget combiné (F5). Il ajoute également la communication : messagerie directe, conversation de groupe ouverte à la confirmation d'un binôme, demandes de visite et centre de notifications. Enfin, ce sprint généralise la recherche à plusieurs colocataires (de 1 à 8 personnes) avec la possibilité d'inclure la caution dans le budget.
+
+\section{Backlog du sprint}
+Le backlog du Sprint 5 est présenté dans le tableau~\ref{tab:backlog-s5}.
+
+{\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}p{1.2cm}p{5.1cm}p{1.5cm}p{5.5cm}@{}}
+\caption{Backlog du Sprint 5}
+\label{tab:backlog-s5}\\
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r@{}}{\itshape suite page suivante} \\
+\endfoot
+\bottomrule
+\endlastfoot
+US7.1 & En tant que locataire, je veux choisir si je cherche seul, en colocation ou si je suis indécis. & 7.1.A \newline 7.1.B & Ajouter le mode de recherche au profil locataire. \newline Ajouter les modes \og Just me\fg{} et \og With roommates\fg{} dans la recherche, avec 1 à 8 colocataires. \\
+US7.2 & En tant que locataire, je veux définir mes critères de colocation (F3). & 7.2.A \newline 7.2.B \newline 7.2.C & Implémenter \texttt{/colocation/prefs/}. \newline Développer le formulaire de préférences de colocation. \newline Tester la sauvegarde des critères. \\
+US7.3 & En tant que locataire, je veux obtenir des colocataires compatibles avec un score (F4). & 7.3.A \newline 7.3.B \newline 7.3.C & Développer le moteur de compatibilité par critères. \newline Entraîner le modèle de matching colocataire. \newline Exposer \texttt{/colocation/suggestions/}. \\
+US7.4 & En tant que locataire, je veux comprendre mon score de compatibilité. & 7.4.A \newline 7.4.B & Produire les explications par critère, les critères communs et divergents. \newline Afficher les explications dans l'interface. \\
+US7.5 & En tant que locataire, je veux accepter ou refuser une proposition de matching. & 7.5.A \newline 7.5.B \newline 7.5.C & Modéliser \texttt{PropositionMatching} et l'envoyer. \newline Implémenter l'acceptation et le refus ; l'acceptation crée le groupe et ouvre la conversation de groupe. \newline Tester l'acceptation, le refus et les notifications. \\
+US8.1 & En tant que locataire, je veux créer un groupe de colocation. & 8.1.A \newline 8.1.B & Implémenter la création et la liste des groupes. \newline Développer la page \og Roommates\fg{} (mes groupes, suggestions, propositions). \\
+US8.2 & En tant que locataire, je veux inviter un colocataire compatible. & 8.2.A \newline 8.2.B & Implémenter l'invitation et la réponse à une invitation. \newline Ajouter le membre accepté à la conversation de groupe. \\
+US8.3 & En tant que locataire, je veux trouver un colocataire avant de chercher un logement. & 8.3.A & Relier les suggestions et propositions au groupe et à la recherche groupée. \\
+US8.4 & En tant que groupe, je veux recevoir des logements recommandés selon les préférences de tous les membres (F5). & 8.4.A \newline 8.4.B \newline 8.4.C & Combiner les budgets et les préférences des membres. \newline Exposer \texttt{/groupes/\{id\}/recommandations/}. \newline Tester le budget combiné et les explications. \\
+US8.5 & En tant que membre, je veux quitter ou dissoudre un groupe. & 8.5.A \newline 8.5.B & Implémenter le départ d'un membre et la dissolution par le créateur. \newline Tester les deux cas. \\
+US8.6 & En tant que groupe, je veux ajouter un troisième colocataire selon sa compatibilité. & 8.6.A & Permettre l'invitation de nouveaux membres dans un groupe existant. \\
+US9.1 & En tant que locataire, je veux discuter avec un propriétaire. & 9.1.A \newline 9.1.B & Implémenter les conversations directes (création, liste, messages). \newline Développer la page \og Messages\fg{} avec rafraîchissement par polling. \\
+US9.2 & En tant que colocataire, je veux discuter avec mon binôme après un matching accepté. & 9.2.A & Réutiliser la conversation directe existante et la conserver lors du passage en groupe. \\
+US9.3 & En tant que membre, je veux participer à une conversation de groupe. & 9.3.A \newline 9.3.B & Créer la conversation de groupe liée au groupe (deux colocataires + propriétaire). \newline Afficher les groupes, les expéditeurs et le nombre de participants. \\
+US9.4 & En tant que locataire, je veux recevoir des notifications. & 9.4.A \newline 9.4.B & Modéliser \texttt{Notification} et les créer aux étapes clés. \newline Afficher le centre de notifications et le compteur de non-lus. \\
+US9.5 & En tant que propriétaire, je veux recevoir des notifications sur mes annonces et demandes. & 9.5.A & Notifier le propriétaire lors des demandes de visite, décisions et conversations de groupe. \\
+US9.6 & En tant qu'utilisateur, je veux un centre de notifications avec compteur non lu. & 9.6.A \newline 9.6.B & Implémenter la lecture des notifications et \og tout marquer comme lu\fg{} . \newline Tester le compteur et les liens directs. \\
+\end{longtable}}
+
+\section{Spécifications fonctionnelles}
+\subsection{Classification des cas d'utilisation par acteur}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} \\
+\midrule
+Locataire & Définir ses critères de colocation, consulter les suggestions, envoyer/ recevoir une proposition, accepter ou refuser, créer un groupe, inviter un colocataire, quitter ou dissoudre un groupe, obtenir les recommandations du groupe, discuter en direct ou en groupe, recevoir des notifications. \\
+\addlinespace
+Propriétaire & Répondre à une demande de visite, discuter dans une conversation directe ou de groupe, recevoir des notifications, être ajouté à la conversation du binôme. \\
+\bottomrule
+\end{tabularx}
+\caption{Classification des cas d'utilisation du Sprint 5}
+\label{tab:uc-s5}
+\end{table}
+
+\subsection{Étude des cas d'utilisation}
+La figure~\ref{fig:uc-s5} présente le diagramme de cas d'utilisation du Sprint 5.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[uc/.style={draw=homeydark, fill=white, ellipse, minimum width=6.4cm, minimum height=0.68cm, inner sep=2pt, font=\scriptsize}]
+\draw[draw=homeygreen, fill=homeycream, rounded corners=4pt] (1.4,-0.1) rectangle (11.4,-8.8);
+\node[font=\small\bfseries, text=homeygreen] at (6.4,-0.5) {HOMEY -- Sprint 5};
+\node[uc] (u1) at (6.4,-1.4) {Définir ses critères de colocation (F3)};
+\node[uc] (u2) at (6.4,-2.35) {Consulter les suggestions (F4)};
+\node[uc] (u3) at (6.4,-3.3) {Accepter ou refuser une proposition};
+\node[uc] (u4) at (6.4,-4.25) {Créer un groupe et inviter};
+\node[uc] (u5) at (6.4,-5.2) {Quitter ou dissoudre un groupe};
+\node[uc] (u6) at (6.4,-6.15) {Recevoir les recommandations du groupe (F5)};
+\node[uc] (u7) at (6.4,-7.1) {Discuter en direct ou en groupe};
+\node[uc] (u8) at (6.4,-8.05) {Recevoir des notifications};
+\umlactor{loc}{(0,-4.7)}{Locataire}
+\umlactor{prop}{(0,-7.1)}{Propriétaire}
+\umlactor{admin}{(12.9,-8.05)}{Administrateur}
+% Liens locataire (bus x=2.4) : les 8 cas
+\draw[homeygray] (0.3,-4.48) -- (2.4,-4.48);
+\draw[homeygray] (2.4,-1.4) -- (2.4,-8.05);
+\foreach \y/\n in {-1.4/u1,-2.35/u2,-3.3/u3,-4.25/u4,-5.2/u5,-6.15/u6,-7.1/u7,-8.05/u8} { \draw[homeygray] (2.4,\y) -- (\n.west); }
+% Liens propriétaire : cas 7 et 8
+\draw[homeygray] (0.3,-6.88) -- (u7.west);
+\draw[homeygray] (0.3,-6.9) -- (u8.west);
+% Lien administrateur : cas 8
+\draw[homeygray] (12.6,-7.83) -- (u8.east);
+\end{tikzpicture}}
+\caption{Diagramme de cas d'utilisation du Sprint 5}
+\label{fig:uc-s5}
+\end{figure}
+
+Les tableaux~\ref{tab:uc-s5-matching} et \ref{tab:uc-s5-groupe} décrivent les cas d'utilisation principaux.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Accepter une proposition et ouvrir la conversation de groupe \\
+\midrule
+\textbf{Acteur} & Locataire destinataire de la proposition \\
+\textbf{Pré-condition} & Une proposition de matching est en attente entre deux locataires. \\
+\textbf{Post-condition} & La proposition est acceptée, un groupe de deux membres existe et une conversation de groupe est ouverte avec le propriétaire concerné. \\
+\textbf{Scénario nominal} & 1. Le locataire ouvre la page \og Roommates\fg{} et consulte les propositions reçues. \newline
+2. Il clique sur \og Confirm\fg{} pour accepter une proposition. \newline
+3. Le système crée le groupe \og Colocation Prénom1 \& Prénom2\fg{} et y ajoute les deux membres. \newline
+4. Le système recherche le contexte du binôme : dernière demande de visite (acceptée, puis en attente) ou dernière conversation liée à une annonce. \newline
+5. La conversation directe existante entre les deux colocataires est convertie en conversation de groupe ; sinon une nouvelle conversation de groupe est créée. Le propriétaire identifié y est ajouté. \newline
+6. L'expéditeur reçoit une notification \og a accepté votre proposition\fg{} et le propriétaire une notification \og Nouvelle conversation de groupe\fg{} . \newline
+7. Le locataire est redirigé vers la conversation. \\
+\textbf{Scénario alternatif} & La proposition est refusée : son statut passe à \og refusée\fg{} sans création de groupe. Si le propriétaire n'est pas identifié, le groupe se forme sans propriétaire. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Accepter une proposition\fg{} }
+\label{tab:uc-s5-matching}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Recommander un logement au groupe (F5) \\
+\midrule
+\textbf{Acteur} & Membre actif d'un groupe de colocation \\
+\textbf{Pré-condition} & Le groupe possède au moins un membre actif avec un profil. \\
+\textbf{Post-condition} & Une liste de logements adaptés au groupe est renvoyée avec le budget combiné. \\
+\textbf{Scénario nominal} & 1. Le membre ouvre les recommandations de son groupe. \newline
+2. Le système combine les profils : budget maximal = somme des budgets des membres, ville commune ou indifférente, nombre de chambres et surface = besoin le plus exigeant, équipements = intersection des souhaits. \newline
+3. Le moteur F2 est appliqué avec ce profil combiné. \newline
+4. Une explication \og Budget combiné 950 DT (2 membres, 680 DT demandés)\fg{} est ajoutée en tête. \newline
+5. L'interface affiche les logements classés avec leurs explications. \\
+\textbf{Scénario alternatif} & Un utilisateur qui n'est pas membre actif du groupe reçoit une erreur d'accès (403). \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Recommander un logement au groupe (F5)\fg{} }
+\label{tab:uc-s5-groupe}
+\end{table}
+
+\section{Conception}
+\subsection{Moteur de compatibilité entre colocataires (F4)}
+Le score F4 compare deux profils de locataires sur 100 points. Les poids sont présentés dans le tableau~\ref{tab:poids-f4}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}p{1.4cm}X@{}}
+\toprule
+\textbf{Critère} & \textbf{Poids} & \textbf{Règle appliquée} \\
+\midrule
+Budget & 20 & Budgets proches : score maximal ; pénalité proportionnelle à l'écart. \\
+Localisation & 15 & Même ville recherchée ou aucune ville imposée. \\
+Disponibilité & 10 & Même période (écart $\leq$ 7 jours), périodes proches ($\leq$ 30 jours) ou éloignées. \\
+Tabagisme & 15 & Même statut fumeur / non-fumeur. \\
+Animaux & 10 & Même préférence pour les animaux. \\
+Propreté & 8 & Niveau identique (1 à 5) ; pénalité selon l'écart. \\
+Bruit & 7 & Tolérance identique ; pénalité selon l'écart. \\
+Horaires & 5 & Même rythme (matin, soir, nuit) ou rythme proche. \\
+Visiteurs & 5 & Fréquence de visiteurs identique ou partiellement alignée. \\
+Habitudes & 5 & Recouvrement des habitudes de vie déclarées. \\
+\bottomrule
+\end{tabularx}
+\caption{Poids des critères du matching colocataire (F4)}
+\label{tab:poids-f4}
+\end{table}
+
+Chaque critère produit une explication (points obtenus, maximum, raison) et le moteur renvoie également les critères communs et divergents, ce qui répond à l'exigence F8 pour la colocation. Un modèle supervisé de matching complète le moteur : \texttt{matching\_coloc.joblib} (et \texttt{matching\_logement.joblib} pour F2) est entraîné par \texttt{ml/training/train\_matching.py} sur des paires de profils. Les étiquettes d'apprentissage sont les scores du moteur expert ; le modèle apprend donc à reproduire et généraliser cette fonction de compatibilité de manière non linéaire. Les caractéristiques sont les écarts bruts entre profils (budget, ville, disponibilité, fumeur, animaux, propreté, bruit, horaires, visiteurs, habitudes), sans jamais inclure le score expert en entrée. Les résultats du dernier entraînement sont présentés dans le tableau~\ref{tab:matching-ml}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}p{2.0cm}p{2.0cm}X@{}}
+\toprule
+\textbf{Modèle} & \textbf{Paires} & \textbf{Modèle retenu} & \textbf{Métriques (test)} \\
+\midrule
+F2 -- locataire $\leftrightarrow$ annonce & 1044 (754 / 290) & Gradient boosting & MAE = 0,18 pt ; $R^2$ = 0,999 ; Spearman = 0,883 \\
+F4 -- locataire $\leftrightarrow$ locataire & 153 (114 / 39) & Gradient boosting & MAE = 1,08 pt ; $R^2$ = 0,9588 ; Spearman = 0,9854 \\
+\bottomrule
+\end{tabularx}
+\caption{Résultats des modèles de matching par apprentissage supervisé}
+\label{tab:matching-ml}
+\end{table}
+
+\paragraph{Lecture critique.}
+Les étiquettes provenant du moteur expert, ces scores ne mesurent pas encore un comportement réel d'utilisateurs (clics, acceptations) : ils vérifient que le modèle apprend correctement la fonction de compatibilité définie par les règles. Dès que suffisamment de propositions acceptées ou refusées seront disponibles, la cible pourra être remplacée par le retour réel sans changer le pipeline. En l'absence de modèle, l'application utilise automatiquement le score expert, ce qui garantit la disponibilité du service.
+
+\subsection{Profil combiné d'un groupe (F5)}
+Le service \texttt{profil\_de\_groupe()} fusionne les profils des membres actifs d'un groupe :
+\begin{itemize}
+  \item \textbf{budget maximal} : somme des budgets maximaux (par exemple 450 + 500 = 950 DT) ;
+  \item \textbf{ville} : conservée si tous les membres recherchent la même ville, sinon aucune contrainte ;
+  \item \textbf{chambres et surface} : besoin le plus exigeant (maximum des demandes) ;
+  \item \textbf{équipements} : intersection des équipements souhaités par tous les membres.
+\end{itemize}
+Ce profil est ensuite passé au moteur F2, qui produit le classement et les explications. Une explication spécifique \og Budget combiné\fg{} est ajoutée en tête des résultats.
+
+\subsection{Recherche à plusieurs et caution}
+Pour accompagner la colocation dès la recherche classique, la barre de filtres propose deux modes : \og Just me\fg{} et \og With roommates\fg{} . Dans le second mode, l'utilisateur choisit un nombre de colocataires de 1 à 8 et saisit leurs budgets ; le budget total transmis au filtre F1 est la somme du budget personnel et des budgets des colocataires. La recherche en langage naturel accepte également les paramètres \texttt{budget\_binome} et \texttt{inclure\_caution}. Lorsque l'option caution est activée, le plafond s'applique au coût initial :
+\[
+  \text{loyer} + (\text{deposit\_mois} \times \text{loyer}) \leq \text{budget maximal}.
+\]
+Le montant du dépôt affiché sur chaque carte est recalculé à partir du nombre de mois de caution, ce qui évite les incohérences lorsque le loyer change.
+
+\subsection{Conversation de groupe à la confirmation d'un binôme}
+Lorsqu'un locataire accepte une proposition de matching, le système applique la règle suivante : la conversation directe qui existait entre les deux colocataires est convertie en conversation de groupe (l'historique est conservé) ; si aucune conversation directe n'existe, une nouvelle conversation de groupe est créée. Le propriétaire ajouté est celui de la dernière demande de visite du binôme (acceptée puis en attente), sinon celui de la dernière conversation directe liée à une annonce. Si aucun propriétaire n'est identifié, le groupe est créé sans propriétaire. Un membre qui accepte ensuite une invitation de groupe est ajouté à la conversation de groupe existante.
+
+\subsection{Diagrammes de séquence}
+La figure~\ref{fig:seq-s5-groupe} décrit l'acceptation d'une proposition et l'ouverture de la conversation de groupe.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Locataire B};
+\node[pbox] (fe) at (3.8,0) {Frontend React};
+\node[pbox] (api) at (7.6,0) {API Django};
+\node[pbox] (db) at (11.4,0) {PostgreSQL};
+\node[pbox] (not) at (15.2,0) {Notifications};
+\foreach \n in {u,fe,api,db,not} { \draw[dashed, homeygray] (\n.south) -- ++(0,-8.7); }
+\seqmsg{u}{fe}{0.9}{clique sur \og Confirm\fg{} }
+\seqmsg{fe}{api}{1.7}{POST /colocation/propositions/\{id\}/repondre/}
+\seqmsg{api}{db}{2.5}{statut = acceptee ; crée GroupeColoc et 2 membres}
+\seqmsg{api}{db}{3.3}{recherche le contexte : demande de visite ou conversation liée à une annonce}
+\seqmsg{api}{db}{4.1}{convertit la conversation directe en groupe (ou en crée une)}
+\seqmsg{api}{db}{4.9}{ajoute les 2 colocataires et le propriétaire aux participants}
+\seqmsg{api}{not}{5.7}{notifie l'expéditeur et le propriétaire (lien /messages/\{id\})}
+\seqret{db}{api}{6.5}{groupe et conversation prêts}
+\seqmsg{api}{fe}{7.3}{200 : proposition acceptée + conversation\_id}
+\seqmsg{fe}{u}{8.1}{redirige vers /messages/\{id\}}
+\node[draw=homeygray, dashed, rounded corners=2pt, inner sep=3pt, font=\scriptsize, text width=5.2cm, align=left] at (12.2,-10.0) {La conversation de groupe affiche les trois participants.\\ L'historique des messages est conservé.};
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Accepter une proposition et ouvrir le groupe\fg{} }
+\label{fig:seq-s5-groupe}
+\end{figure}
+
+La figure~\ref{fig:seq-s5-f5} décrit les recommandations pour un groupe.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Membre du groupe};
+\node[pbox] (fe) at (4.6,0) {Frontend React};
+\node[pbox] (api) at (9.2,0) {API Django};
+\node[pbox] (ml) at (15.0,0) {Moteur F2/F5};
+\foreach \n in {u,fe,api,ml} { \draw[dashed, homeygray] (\n.south) -- ++(0,-7.3); }
+\seqmsg{u}{fe}{0.9}{ouvre les recommandations du groupe}
+\seqmsg{fe}{api}{1.7}{GET /groupes/\{id\}/recommandations/}
+\seqself{api}{2.5}{profil\_de\_groupe(membres) :\\ budgets additionnés,\\ préférences combinées}
+\seqmsg{api}{ml}{3.5}{recommander(profil combiné, limite = 10)}
+\seqret{ml}{api}{4.3}{logements classés + explications}
+\seqself{api}{5.1}{ajoute l'explication\\ \og Budget combiné\fg{} }
+\seqmsg{api}{fe}{5.9}{200 : profil du groupe + résultats}
+\seqmsg{fe}{u}{6.7}{affiche les logements et le budget total}
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Recommander un logement au groupe (F5)\fg{} }
+\label{fig:seq-s5-f5}
+\end{figure}
+
+\subsection{Diagramme de classes}
+La figure~\ref{fig:cls-s5} présente les classes ajoutées pour la colocation et la communication.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\umlclass{prop}{at (0.4,0.4)}{%
+\textbf{PropositionMatching} \\ \hline
++ id : entier \\ + score : 0..100 \\ + explications : JSON \\ + statut : en\_attente | acceptee \\ + statut : refusee \\ + created\_at, repondu\_at : date \\ + expediteur, destinataire : \\ utilisateur \\ + groupe : GroupeColoc}
+\umlclass{grp}{at (-6.2,2.2)}{%
+\textbf{GroupeColoc} \\ \hline
++ id : entier \\ + nom : texte \\ + cree\_par : utilisateur \\ + created\_at : date}
+\umlclass{mem}{at (-6.2,-1.9)}{%
+\textbf{MembreGroupe} \\ \hline
++ id : entier \\ + statut : invite | membre \\ + invite\_par : utilisateur \\ + created\_at : date}
+\umlclass{conv}{at (6.2,2.2)}{%
+\textbf{Conversation} \\ \hline
++ id : entier \\ + type : direct | groupe \\ + participants : utilisateurs \\ + logement : Logement \\ + created\_at, updated\_at : date}
+\umlclass{msg}{at (6.2,-1.6)}{%
+\textbf{Message} \\ \hline
++ id : entier \\ + contenu : texte \\ + lu\_par : utilisateurs \\ + created\_at : date \\ + expediteur : utilisateur}
+\umlclass{notif}{at (6.2,-5.2)}{%
+\textbf{Notification} \\ \hline
++ id : entier \\ + type : matching | invitation \\ + type : message | annonce \\ + titre, corps, lien : texte \\ + lue : booléen \\ + created\_at : date}
+\draw[thick, homeydark] (grp.south) -- node[left, font=\tiny]{1} node[right, font=\tiny]{0..*} (mem.north);
+\draw[thick, homeydark] (grp.east) -- node[above, font=\tiny]{1} node[below, font=\tiny]{0..*} (prop.west);
+\draw[thick, homeydark] (conv.north) -- ++(0,0.55) -| node[pos=0.05, above, font=\tiny]{0..*} (grp.north);
+\node[font=\tiny, above] at (-3.4,4.15) {1};
+\draw[thick, homeydark] (conv.south) -- node[left, font=\tiny]{1} node[right, font=\tiny]{0..*} (msg.north);
+\node[font=\scriptsize, text=homeygray, text width=5.6cm, align=left] at (0.2,-4.3) {Un groupe possède des membres (invités ou actifs), au plus une conversation de groupe. L'utilisateur reçoit des notifications liées aux matchings, aux messages et aux invitations.};
+\end{tikzpicture}}
+\caption{Diagramme de classes du Sprint 5}
+\label{fig:cls-s5}
+\end{figure}
+
+\paragraph{Choix de conception.}
+La proposition de matching est unique pour un couple expéditeur--destinataire, ce qui évite les doublons. Le groupe de colocation est distinct de la conversation : un groupe peut exister sans conversation (créé manuellement) et une conversation de groupe est toujours liée à un groupe. Les messages conservent la liste des utilisateurs qui les ont lus (\texttt{lu\_par}) pour calculer le compteur de non-lus. Les notifications portent un lien interne qui permet d'ouvrir directement la conversation ou la page concernée.
+
+\section{Interfaces}
+\paragraph{Page \og Roommates\fg{} .}
+La figure~\ref{fig:ui-roommates} présente la page \og Roommates\fg{} d'une locataire : on y trouve les propositions de matching en attente (avec le score et les boutons \og Decline\fg{} / \og Confirm\fg{} ), les suggestions de colocataires compatibles avec leurs explications, et les groupes de colocation.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{roommates.jpg}
+\caption{Interface \og Roommates\fg{} : propositions, suggestions et groupes}
+\label{fig:ui-roommates}
+\end{figure}
+
+\paragraph{Conversation de groupe côté locataire.}
+La figure~\ref{fig:ui-messages-group} montre la conversation de groupe ouverte après confirmation du binôme : le titre \og Colocation Amira \& Yasmine\fg{} , le badge \og Group\fg{} , le nombre de participants (3) et les messages échangés avec le propriétaire. Le nom de l'expéditeur est affiché au-dessus de chaque message reçu.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{messages-group.jpg}
+\caption{Conversation de groupe : deux colocataires et le propriétaire}
+\label{fig:ui-messages-group}
+\end{figure}
+
+\paragraph{Conversation de groupe côté propriétaire.}
+La figure~\ref{fig:ui-owner-group} présente la même conversation dans l'espace propriétaire. Le propriétaire peut répondre directement aux deux colocataires, par exemple pour proposer un créneau de visite.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{owner-messages-group.jpg}
+\caption{Conversation de groupe dans l'espace propriétaire}
+\label{fig:ui-owner-group}
+\end{figure}
+
+\paragraph{Demandes de visite.}
+La page \og Requests\fg{} du propriétaire (figure~\ref{fig:ui-owner-requests-s5}) centralise les demandes de visite. Le propriétaire accepte ou refuse une demande ; la réponse est notifiée au locataire, avec la mention \og Réponse prioritaire —\fg{} lorsque le propriétaire est abonné au plan Pro.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{owner-requests.jpg}
+\caption{Suivi des demandes de visite par le propriétaire}
+\label{fig:ui-owner-requests-s5}
+\end{figure}
+
+\section{Conclusion}
+Ce sprint a livré l'ensemble du parcours de colocation : critères de colocation (F3), matching expliqué (F4), propositions, groupes, recommandations avec budget combiné (F5) et conversation de groupe ouverte dès la confirmation d'un binôme. Il a également mis en place la recherche à plusieurs colocataires avec caution, la messagerie directe et de groupe, ainsi que le centre de notifications. Le dernier sprint complète la plateforme avec l'IA avancée, la monétisation, les tests, l'intégration continue et le déploiement.

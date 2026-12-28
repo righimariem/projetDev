@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { backend } from '../api'
 import { cn, TUNISIA_CITIES } from '../lib'
 import { useDemo } from '../store'
 import type { Role } from '../types'
@@ -68,8 +69,33 @@ export function LoginPage() {
   const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [forgot, setForgot] = useState(false)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotBusy, setForgotBusy] = useState(false)
+  const [forgotMsg, setForgotMsg] = useState('')
+  const [forgotError, setForgotError] = useState('')
 
   const next = params.get('next')
+
+  const sendForgot = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setForgotError('')
+    setForgotMsg('')
+    if (!forgotEmail.trim()) {
+      setForgotError('Enter your email address first.')
+      return
+    }
+    setForgotBusy(true)
+    try {
+      const { data } = await backend.forgotPassword(forgotEmail.trim())
+      setForgotMsg(data.detail || 'Check your inbox for a new password.')
+    } catch (err) {
+      const detail = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail
+      setForgotError(detail || 'Could not send the email. Check the address and try again.')
+    } finally {
+      setForgotBusy(false)
+    }
+  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -85,7 +111,16 @@ export function LoginPage() {
     const state = useDemo.getState()
     const me = state.users.find((u) => u.id === state.currentUserId)
     const actualRole = me?.role ?? role
-    const target = actualRole === 'admin' ? '/admin' : next || (actualRole === 'owner' ? '/owner' : '/')
+    // Une page réservée à un autre rôle (ex. /owner pour un locataire) n'est
+    // jamais utilisée comme redirection après connexion.
+    const nextAllowed =
+      next &&
+      (next.startsWith('/owner')
+        ? actualRole === 'owner'
+        : next.startsWith('/admin')
+          ? actualRole === 'admin'
+          : true)
+    const target = actualRole === 'admin' ? '/admin' : (nextAllowed ? next : '') || (actualRole === 'owner' ? '/owner' : '/')
     navigate(target, { replace: true })
   }
 
@@ -161,7 +196,12 @@ export function LoginPage() {
             <span className="field-label">Password</span>
             <button
               type="button"
-              onClick={() => setError('Password reset is not configured on this environment.')}
+              onClick={() => {
+                setForgot((v) => !v)
+                setForgotEmail((v) => v || email)
+                setForgotMsg('')
+                setForgotError('')
+              }}
               className="mb-1.5 text-[9.5px] text-muted hover:text-forest"
             >
               Forgot password?
@@ -186,6 +226,46 @@ export function LoginPage() {
             </button>
           </span>
         </label>
+        {forgot && (
+          <div className="rounded-xl border border-line bg-white p-3">
+            <p className="text-[10px] font-medium text-ink">Reset your password</p>
+            <p className="mt-0.5 text-[9.5px] leading-relaxed text-muted">
+              Enter your email address. Homey sends a new temporary password to this address.
+            </p>
+            <input
+              type="email"
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="input mt-2"
+            />
+            {forgotMsg && (
+              <p className="mt-2 rounded-lg bg-mint px-3 py-2 text-[10px] text-forest">{forgotMsg}</p>
+            )}
+            {forgotError && (
+              <p className="mt-2 rounded-lg bg-rose-soft px-3 py-2 text-[10px] text-rose-ink">
+                {forgotError}
+              </p>
+            )}
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={sendForgot}
+                disabled={forgotBusy}
+                className="btn btn-outline btn-sm"
+              >
+                {forgotBusy ? 'Sending…' : 'Send new password'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setForgot(false)}
+                className="btn btn-ghost btn-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <p className="rounded-lg bg-rose-soft px-3 py-2 text-[10.5px] text-rose-ink">{error}</p>
         )}

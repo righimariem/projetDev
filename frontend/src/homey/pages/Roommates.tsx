@@ -68,6 +68,29 @@ export default function RoommatesPage() {
   const [proposed, setProposed] = useState<string[]>([])
   const [incoming, setIncoming] = useState<ApiProposition[]>([])
   const [busyProposal, setBusyProposal] = useState<number | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerLoading, setPickerLoading] = useState(false)
+  const [pickerError, setPickerError] = useState('')
+  const [pickerNotice, setPickerNotice] = useState('')
+
+  const openPicker = async () => {
+    // Visiteur : pas de liste de profils, il faut se connecter d'abord.
+    if (!user) {
+      navigate('/login?next=/roommates')
+      return
+    }
+    setPickerOpen(true)
+    setPickerError('')
+    setPickerNotice('')
+    setPickerLoading(true)
+    try {
+      await refreshRoommates()
+    } catch {
+      setPickerError('Could not load the tenant profiles. Check the connection and try again.')
+    } finally {
+      setPickerLoading(false)
+    }
+  }
 
   const me = roommates.find((r) => r.userId === user?.id)
 
@@ -141,6 +164,11 @@ export default function RoommatesPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Visiteur : pas de propositions de matching, il faut se connecter d'abord.
+    if (!user) {
+      navigate('/login?next=/roommates')
+      return
+    }
     await setPrefs({ budgetMax: Number(budget), city, layout })
     if (user?.role === 'tenant') await refreshRoommates().catch(() => undefined)
     setSubmitted(true)
@@ -525,14 +553,23 @@ export default function RoommatesPage() {
                     Sorted by compatibility. Each score comes with the reasons behind it.
                   </p>
                 </div>
-                <Badge tone="green">
-                  <MapPin size={10} /> {city} · {money(effectiveBudget)}
-                  {budgetMode === 'duo' && ' (group)'}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void openPicker()}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <Heart size={12} /> Propose match
+                  </button>
+                  <Badge tone="green">
+                    <MapPin size={10} /> {city} · {money(effectiveBudget)}
+                    {budgetMode === 'duo' && ' (group)'}
+                  </Badge>
+                </div>
               </div>
 
               <div className="mt-5 grid gap-4 md:grid-cols-2">
-                {results.slice(0, 4).map(({ profile, account, score, reasons }) => {
+                {results.map(({ profile, account, score, reasons }) => {
                   const shared = profile.lifestyle.filter((l) => lifestyle.includes(l))
                   return (
                     <article key={profile.userId} className="card p-4">
@@ -589,11 +626,10 @@ export default function RoommatesPage() {
                           View profile
                         </button>
                         <button
-                          onClick={() => propose(profile)}
-                          disabled={proposed.includes(profile.userId)}
+                          onClick={() => void openPicker()}
                           className="btn btn-primary btn-sm flex-1"
                         >
-                          <Heart size={12} /> {proposed.includes(profile.userId) ? 'Proposed' : 'Propose match'}
+                          <Heart size={12} /> Propose match
                         </button>
                       </div>
                       {reasons.length > 0 && (
@@ -612,8 +648,15 @@ export default function RoommatesPage() {
               <Search size={20} className="mx-auto text-muted-soft" />
               <p className="mt-2 font-display text-2xl">Your matches will appear here</p>
               <p className="mt-1 text-[11.5px] text-muted">
-                Set your preferences above and choose “Find my matches”.
+                {user
+                  ? 'Set your preferences above and choose “Find my matches”.'
+                  : 'Log in as a tenant to see the roommates that match your preferences.'}
               </p>
+              {!user && (
+                <Link to="/login?next=/roommates" className="btn btn-primary btn-sm mt-4">
+                  Log in
+                </Link>
+              )}
             </div>
           )}
         </div>
@@ -638,6 +681,12 @@ export default function RoommatesPage() {
               ) : null}
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          {user?.role === 'tenant' && (
+            <Link to="/groups" className="btn btn-outline btn-sm">
+              <Users size={12} /> Manage my groups
+            </Link>
+          )}
           <Link
             to={`/properties?${new URLSearchParams({
               ...(budget ? { budget } : {}),
@@ -651,6 +700,7 @@ export default function RoommatesPage() {
           >
             <Home size={12} /> Browse shared homes
           </Link>
+          </div>
         </div>
       </section>
 
@@ -697,7 +747,7 @@ export default function RoommatesPage() {
               </button>
               <button
                 onClick={() => {
-                  propose(selected)
+                  void openPicker()
                   setSelected(null)
                 }}
                 className="btn btn-primary"
@@ -707,6 +757,79 @@ export default function RoommatesPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Propose a match"
+        wide
+      >
+        <p className="text-[11px] text-muted">
+          All tenants with their compatibility score. Choose one to send a match proposal.
+        </p>
+        {pickerNotice && (
+          <p className="mt-2 rounded-lg bg-amber-soft px-3 py-2 text-[10.5px] text-amber-ink">
+            {pickerNotice}{' '}
+            <Link to="/login?next=/roommates" className="font-medium underline">
+              Log in
+            </Link>
+          </p>
+        )}
+        {pickerLoading && (
+          <p className="mt-3 text-[11px] text-muted">Loading tenant profiles…</p>
+        )}
+        {pickerError && (
+          <div className="mt-3 rounded-lg bg-rose-soft px-3 py-2 text-[10.5px] text-rose-ink">
+            {pickerError}{' '}
+            <button type="button" onClick={() => void openPicker()} className="font-medium underline">
+              Retry
+            </button>
+          </div>
+        )}
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {!pickerLoading && !pickerError && results.length === 0 && (
+            <div className="sm:col-span-2 rounded-lg bg-sand/60 px-3 py-2 text-[11px] text-muted">
+              No tenant profiles are available yet.{' '}
+              <button type="button" onClick={() => void openPicker()} className="font-medium text-forest underline">
+                Reload
+              </button>
+            </div>
+          )}
+          {!pickerLoading && results.map(({ profile, account, score }) => (
+            <article
+              key={profile.userId}
+              className="flex items-center gap-3 rounded-xl border border-line bg-white p-3"
+            >
+              <Avatar src={account?.avatar} name={account?.name} size={38} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12px] font-medium">
+                  {account?.name ?? 'Homey member'}
+                </p>
+                <p className="truncate text-[10px] text-muted">
+                  {profile.city} · {money(profile.budget)}
+                </p>
+              </div>
+              <MatchPill score={score} />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) {
+                    navigate('/login?next=/roommates')
+                    return
+                  }
+                  if (proposed.includes(profile.userId)) return
+                  void propose(profile)
+                }}
+                disabled={proposed.includes(profile.userId)}
+                className="btn btn-primary btn-sm shrink-0"
+              >
+                <Heart size={11} />
+                {proposed.includes(profile.userId) ? 'Proposed' : 'Propose'}
+              </button>
+            </article>
+          ))}
+        </div>
       </Modal>
 
       <section className="container-page pb-4">

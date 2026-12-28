@@ -2,6 +2,7 @@
 from django.urls import path
 
 from .views import (
+    ContacterProprietaireGroupeView,
     GroupeDetailView,
     InvitationsRecuesView,
     InviterMembreView,
@@ -35,4 +36,6 @@ urlpatterns = [
          name='groupe-invitation-repondre'),
     path('groupes/<int:pk>/recommandations/', RecosGroupeView.as_view(),
          name='groupe-recos'),
+    path('groupes/<int:pk>/contacter/', ContacterProprietaireGroupeView.as_view(),
+         name='groupe-contacter'),
 ]

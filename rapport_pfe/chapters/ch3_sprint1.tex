@@ -1,0 +1,276 @@
+% =====================================================================
+%  Chapitre 3 — Sprint 1 : Fondations, authentification et profils
+% =====================================================================
+\chapter{Sprint 1 : Fondations, authentification et profils}
+\minitoc
+
+\section{Introduction}
+Le premier sprint pose les fondations techniques et fonctionnelles de HOMEY. Il couvre la mise en place du dépôt et de l'intégration continue, la création des comptes avec leurs rôles, l'authentification par jetons JWT, la gestion du profil et la définition des préférences de logement. Ces éléments sont indispensables à tous les sprints suivants : les recommandations, le matching et la messagerie s'appuient sur le profil de l'utilisateur et sur un contrôle d'accès fiable.
+
+\section{Backlog du sprint}
+Le backlog du sprint (tableau~\ref{tab:backlog-s1}) détaille les user stories retenues et les tâches associées. Chaque user story est découpée en trois ou quatre tâches : modélisation, développement et tests.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.1cm}Xp{1.7cm}X@{}}
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+US1.1 & En tant que visiteur, je veux créer un compte locataire ou propriétaire afin d'accéder aux fonctionnalités adaptées à mon rôle. & 1.1.A \newline 1.1.B \newline 1.1.C & Modéliser \texttt{CustomUser} et les profils associés. \newline Développer l'API d'inscription et la création du profil. \newline Tester l'inscription, les rôles et la validation des données. \\
+\addlinespace
+US1.2 & En tant qu'utilisateur, je veux me connecter et me déconnecter afin d'accéder à mon espace personnel. & 1.2.A \newline 1.2.B \newline 1.2.C & Configurer SimpleJWT (connexion, rafraîchissement). \newline Intégrer la session dans le frontend et l'intercepteur JWT. \newline Tester la connexion, l'expiration et le rafraîchissement. \\
+\addlinespace
+US1.5 & En tant qu'utilisateur, je veux gérer mon profil afin de maintenir mes informations à jour. & 1.5.A \newline 1.5.B \newline 1.5.C & Exposer les routes \texttt{/me} et \texttt{/me/preferences}. \newline Développer la page de profil. \newline Tester la lecture et la mise à jour du profil. \\
+\addlinespace
+US1.6 & En tant que locataire, je veux définir mes préférences de logement afin qu'elles soient utilisées par la recommandation. & 1.6.A \newline 1.6.B \newline 1.6.C & Créer le modèle \texttt{ProfilLocataire}. \newline Développer le formulaire de préférences. \newline Tester l'enregistrement des préférences. \\
+\addlinespace
+US1.7 & En tant qu'administrateur, je veux disposer d'un accès séparé afin de protéger les fonctions d'administration. & 1.7.A \newline 1.7.B \newline 1.7.C & Définir la permission \texttt{IsAdmin} et les routes d'administration. \newline Protéger les routes par rôle dans le frontend. \newline Tester les refus d'accès aux non-administrateurs. \\
+\addlinespace
+US10.1 & En tant qu'équipe, je veux mettre en place le dépôt Git, les environnements et la CI/CD. & 10.1.A \newline 10.1.B \newline 10.1.C & Organiser le dépôt (backend, frontend, rapport). \newline Configurer GitHub Actions (backend et frontend). \newline Vérifier l'exécution du lint, des tests et du build. \\
+\bottomrule
+\end{tabularx}
+\caption{Backlog du Sprint 1}
+\label{tab:backlog-s1}
+\end{table}
+
+\section{Spécifications fonctionnelles}
+\subsection{Classification des cas d'utilisation par acteur}
+Le tableau~\ref{tab:uc-s1} présente les cas d'utilisation du sprint pour chaque acteur.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} \\
+\midrule
+Visiteur & S'inscrire (comme locataire ou propriétaire), s'authentifier. \\
+\addlinespace
+Locataire & S'inscrire, s'authentifier, gérer son profil, définir ses préférences de logement et de colocation. \\
+\addlinespace
+Propriétaire & S'inscrire, s'authentifier, gérer son profil, compléter les informations de son espace propriétaire. \\
+\addlinespace
+Administrateur & S'authentifier, accéder à un espace d'administration séparé. \\
+\bottomrule
+\end{tabularx}
+\caption{Classification des cas d'utilisation du Sprint 1}
+\label{tab:uc-s1}
+\end{table}
+
+\subsection{Étude des cas d'utilisation}
+La figure~\ref{fig:uc-s1} présente le diagramme de cas d'utilisation du Sprint 1.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[uc/.style={draw=homeydark, fill=white, ellipse, minimum width=6.4cm, minimum height=0.68cm, inner sep=2pt, font=\scriptsize}]
+% Limite du système
+\draw[draw=homeygreen, fill=homeycream, rounded corners=4pt] (1.4,-0.1) rectangle (11.4,-6.1);
+\node[font=\small\bfseries, text=homeygreen] at (6.4,-0.5) {HOMEY -- Sprint 1};
+% Cas d'utilisation
+\node[uc] (u1) at (6.4,-1.4) {S'inscrire};
+\node[uc] (u2) at (6.4,-2.35) {S'authentifier};
+\node[uc] (u3) at (6.4,-3.3) {Gérer son profil};
+\node[uc] (u4) at (6.4,-4.25) {Définir ses préférences};
+\node[uc] (u5) at (6.4,-5.35) {Accéder à l'espace d'administration};
+% Acteurs
+\umlactor{visiteur}{(0,-1.6)}{Visiteur}
+\umlactor{utilisateur}{(0,-3.75)}{Utilisateur\\(locataire / propriétaire)}
+\umlactor{admin}{(12.9,-5.35)}{Administrateur}
+% Liens (bus vertical à gauche de la colonne des cas)
+\draw[homeygray] (0.3,-1.38) -- (2.4,-1.38);
+\draw[homeygray] (2.4,-1.4) -- (2.4,-2.35);
+\draw[homeygray] (2.4,-1.4) -- (u1.west);
+\draw[homeygray] (2.4,-2.35) -- (u2.west);
+\draw[homeygray] (0.3,-3.53) -- (2.1,-3.53);
+\draw[homeygray] (2.1,-2.35) -- (2.1,-4.25);
+\draw[homeygray] (2.1,-2.35) -- (u2.west);
+\draw[homeygray] (2.1,-3.3) -- (u3.west);
+\draw[homeygray] (2.1,-4.25) -- (u4.west);
+\draw[homeygray] (12.6,-5.13) -- (u5.east);
+\end{tikzpicture}}
+\caption{Diagramme de cas d'utilisation du Sprint 1}
+\label{fig:uc-s1}
+\end{figure}
+
+Les descriptions textuelles des cas d'utilisation principaux sont données dans les tableaux~\ref{tab:uc-s1-inscription}, \ref{tab:uc-s1-connexion} et \ref{tab:uc-s1-prefs}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & S'inscrire \\
+\midrule
+\textbf{Acteur} & Visiteur (futur locataire ou propriétaire) \\
+\textbf{Pré-condition} & Le visiteur accède à la page d'inscription. \\
+\textbf{Post-condition} & Le compte est créé, le profil associé existe et l'utilisateur est connecté. \\
+\textbf{Scénario nominal} & 1. Le visiteur ouvre la page \og Create your Homey account\fg{} . \newline
+2. Il saisit son prénom, son nom, son email, un mot de passe et choisit son rôle (locataire ou propriétaire). \newline
+3. S'il est locataire, il peut renseigner ses préférences de logement (budget, ville, type de bien). \newline
+4. Il soumet le formulaire. \newline
+5. Le système vérifie les données, crée le compte et le profil correspondant, puis renvoie les jetons JWT. \newline
+6. L'utilisateur est redirigé vers son espace. \\
+\textbf{Scénario alternatif} & Le système refuse l'inscription si un champ est vide, si le mot de passe fait moins de 8 caractères, si l'email ou le nom d'utilisateur existe déjà, ou si le rôle demandé est administrateur (créé uniquement par un administrateur). \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og S'inscrire\fg{} }
+\label{tab:uc-s1-inscription}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & S'authentifier \\
+\midrule
+\textbf{Acteur} & Utilisateur (locataire, propriétaire, administrateur) \\
+\textbf{Pré-condition} & L'utilisateur possède un compte actif. \\
+\textbf{Post-condition} & L'utilisateur est connecté et accède à l'espace correspondant à son rôle. \\
+\textbf{Scénario nominal} & 1. L'utilisateur ouvre la page \og Sign in to Homey\fg{} . \newline
+2. Il saisit son email et son mot de passe. \newline
+3. Le frontend envoie les identifiants à \texttt{/api/v1/auth/login/}. \newline
+4. Le système vérifie les identifiants et l'état du compte. \newline
+5. Le système renvoie un jeton d'accès (30 minutes), un jeton de rafraîchissement (7 jours) et le profil. \newline
+6. L'utilisateur est redirigé vers l'accueil, l'espace propriétaire ou l'espace d'administration selon son rôle. \\
+\textbf{Scénario alternatif} & Le système renvoie une erreur si l'email ou le mot de passe est incorrect, ou si le compte a été suspendu par un administrateur (le compte suspendu est désactivé et ne peut plus se connecter). \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og S'authentifier\fg{} }
+\label{tab:uc-s1-connexion}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Définir ses préférences de logement \\
+\midrule
+\textbf{Acteur} & Locataire \\
+\textbf{Pré-condition} & Le locataire est connecté. \\
+\textbf{Post-condition} & Les préférences sont enregistrées et seront utilisées par les recommandations et le matching. \\
+\textbf{Scénario nominal} & 1. Le locataire ouvre l'onglet \og Preferences\fg{} de son profil. \newline
+2. Il renseigne son budget, sa ville, le type de bien, le nombre de chambres, la surface minimale, les équipements souhaités et le mode de recherche (seul, colocation ou indécis). \newline
+3. Il envoie le formulaire. \newline
+4. Le système valide les données et met à jour le profil locataire. \newline
+5. La confirmation est affichée à l'utilisateur. \\
+\textbf{Scénario alternatif} & Le système refuse les valeurs invalides (budget négatif, niveau de propreté ou de bruit hors de l'intervalle 1 à 5) et affiche un message d'erreur. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Définir ses préférences de logement\fg{} }
+\label{tab:uc-s1-prefs}
+\end{table}
+
+\section{Conception}
+\subsection{Diagrammes de séquence}
+La figure~\ref{fig:seq-s1-auth} décrit le flux d'inscription et de connexion entre l'utilisateur, le frontend React, l'API Django et la base de données.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Visiteur /\\ Utilisateur};
+\node[pbox] (fe) at (4.2,0) {Frontend React};
+\node[pbox] (api) at (8.4,0) {API Django};
+\node[pbox] (db) at (12.4,0) {Base de données};
+% Lignes de vie
+\foreach \n in {u,fe,api,db} { \draw[dashed, homeygray] (\n.south) -- ++(0,-5.6); }
+\seqmsg{u}{fe}{0.9}{saisit le formulaire ou ses identifiants}
+\seqmsg{fe}{api}{1.7}{POST /auth/register/ ou /auth/login/}
+\seqmsg{api}{db}{2.5}{vérifie les données et crée ou lit le compte}
+\seqret{db}{api}{3.3}{compte et profil}
+\seqmsg{api}{fe}{4.1}{201 ou 200 : profil + jetons JWT}
+\seqmsg{fe}{u}{4.9}{redirige vers l'espace du rôle}
+\node[draw=homeygray, dashed, rounded corners=2pt, inner sep=4pt, font=\scriptsize, text width=4.8cm, align=left, anchor=west] at (13.0,-2.4) {Jeton d'accès : 30 min\\ Jeton de rafraîchissement : 7 jours\\ Rotation à chaque renouvellement};
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og S'inscrire et s'authentifier\fg{} }
+\label{fig:seq-s1-auth}
+\end{figure}
+
+Le locataire peut ensuite définir ses préférences de logement. La figure~\ref{fig:seq-s1-prefs} montre cet échange.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Locataire};
+\node[pbox] (fe) at (4.2,0) {Frontend React};
+\node[pbox] (api) at (8.4,0) {API Django};
+\node[pbox] (db) at (12.4,0) {Base de données};
+\foreach \n in {u,fe,api,db} { \draw[dashed, homeygray] (\n.south) -- ++(0,-5.6); }
+\seqmsg{u}{fe}{0.9}{modifie budget, ville, chambres, équipements}
+\seqmsg{fe}{api}{1.7}{PUT /api/v1/me/preferences/ (JWT)}
+\seqmsg{api}{db}{2.5}{valide et enregistre le profil locataire}
+\seqret{db}{api}{3.3}{profil mis à jour}
+\seqmsg{api}{fe}{4.1}{200 : préférences enregistrées}
+\seqmsg{fe}{u}{4.9}{confirmation ; préférences utilisées par F2 et F4}
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Définir ses préférences de logement\fg{} }
+\label{fig:seq-s1-prefs}
+\end{figure}
+
+\subsection{Diagramme de classes}
+La figure~\ref{fig:cls-s1} présente les classes créées pendant ce sprint : l'utilisateur personnalisé et ses deux profils.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\umlclass{user}{at (0,0)}{%
+\textbf{CustomUser} \\ \hline
++ id : entier \\ + username : texte \\ + email : texte \\ + password : texte \\ + role : locataire \\ + role : proprietaire | admin \\ + telephone : texte \\ + ville : texte \\ + is\_suspended : booléen \\ + is\_active : booléen \\ + created\_at : date \\ \hline
++ is\_locataire() : booléen \\ + is\_proprietaire() : booléen}
+\umlclassrel{ploc}{right=1.8cm of user.north east, anchor=north west}{%
+\textbf{ProfilLocataire} \\ \hline
++ budget\_min, budget\_max : entier \\ + ville, quartier : texte \\ + chambres\_souhaitees : entier \\ + surface\_min : entier \\ + disponibilite : date \\ + equipements\_desires : texte \\ + mode\_recherche : seul | coloc | indefini \\ + fumeur, animaux : booléen \\ + niveau\_proprete, niveau\_bruit : 1..5 \\ + horaires : matin | soir | nuit \\ + visiteurs, habitudes : texte}
+\umlclassrel{ppro}{below=0.7cm of ploc.south west, anchor=north west}{%
+\textbf{ProfilProprietaire} \\ \hline
++ agence : texte \\ + verifie : booléen \\ + plan : gratuit | pro \\ + pro\_depuis : date \\ + pro\_jusqu\_a : date \\ \hline
++ est\_pro() : booléen \\ + activer\_pro(jusqu\_a) \\ + repasser\_gratuit()}
+\draw[thick, homeydark] ([yshift=0.25cm]user.east) -- node[above, font=\tiny]{1} node[below, font=\tiny]{1} (ploc.west);
+\draw[thick, homeydark] ([yshift=-0.25cm]user.east) -- node[above, font=\tiny]{1} node[below, font=\tiny]{1} (ppro.west);
+\end{tikzpicture}
+\caption{Diagramme de classes du Sprint 1}
+\label{fig:cls-s1}
+\end{figure}
+
+\paragraph{Choix de conception.}
+L'utilisateur étend la classe abstraite \texttt{AbstractUser} de Django, ce qui permet de conserver le système d'authentification natif tout en ajoutant un rôle, un état de suspension et des informations de contact. Les préférences du locataire sont isolées dans \texttt{ProfilLocataire} : elles regroupent à la fois les critères de recherche de logement (utilisés par F2) et les critères de colocation (utilisés par F4). Le profil propriétaire contient les champs nécessaires à la vérification et au plan Pro. Les profils sont créés automatiquement à l'inscription selon le rôle choisi.
+
+\section{Interfaces}
+Cette section présente les interfaces développées pendant le Sprint 1. Elles sont issues de l'application réelle, connectée à la base de données.
+
+\paragraph{Page de connexion.}
+La figure~\ref{fig:ui-login} montre la page \og Sign in to Homey\fg{} . L'utilisateur saisit son email et son mot de passe. Des comptes de démonstration peuvent être chargés en un clic pour faciliter les tests.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{login.jpg}
+\caption{Interface \og Sign in to Homey\fg{} }
+\label{fig:ui-login}
+\end{figure}
+
+\paragraph{Page d'inscription.}
+La figure~\ref{fig:ui-signup} présente le formulaire de création de compte. L'utilisateur choisit son rôle (locataire ou propriétaire). S'il choisit locataire, des champs de préférences apparaissent pour enrichir son profil dès l'inscription.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{signup.jpg}
+\caption{Interface \og Create your Homey account\fg{} }
+\label{fig:ui-signup}
+\end{figure}
+
+\paragraph{Profil et préférences.}
+La figure~\ref{fig:ui-profile} montre la page de profil d'une locataire. Elle regroupe les informations du compte, un résumé des préférences de logement, les préférences de colocation, les favoris et l'historique de recherche.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{profile.jpg}
+\caption{Interface du profil et des préférences}
+\label{fig:ui-profile}
+\end{figure}
+
+\section{Conclusion}
+Ce premier sprint a livré les fondations de HOMEY : dépôt Git et intégration continue, comptes avec rôles, authentification JWT, profils, préférences de logement et espace d'administration séparé. Les tests automatisés couvrent l'inscription, la connexion, la mise à jour du profil et le refus des accès non autorisés. Le sprint suivant s'appuie sur ces bases pour gérer les annonces et la recherche de logements.

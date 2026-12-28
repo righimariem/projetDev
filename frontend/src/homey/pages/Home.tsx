@@ -12,19 +12,20 @@ import {
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { defaultPrefs, money, scoreListing, searchListings, TUNISIA_CITIES } from '../lib'
-import { useDemo } from '../store'
+import { useCurrentUser, useDemo } from '../store'
 import ListingCard from '../ListingCard'
 import { Avatar, Badge } from '../ui'
 
 export default function HomePage() {
   const listings = useDemo((s) => s.listings)
+  const user = useCurrentUser()
   const [location, setLocation] = useState('')
   const [budget, setBudget] = useState('')
   const [type, setType] = useState('')
   const [bedrooms, setBedrooms] = useState('')
   const navigate = useNavigate()
 
-  const published = listings.filter((l) => l.status === 'published')
+  const published = listings.filter((l) => l.status === 'published' && !l.rented)
   const featured = published
     .map((l) => ({ listing: l, ...scoreListing(l, defaultPrefs) }))
     .sort((a, b) => b.score - a.score)
@@ -194,12 +195,14 @@ export default function HomePage() {
             <div className="absolute bottom-4 left-4 right-4 flex items-center gap-3 rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur sm:right-auto sm:max-w-[290px]">
               <img src="/photos/living-2.jpg" alt="" className="h-11 w-11 rounded-lg object-cover" />
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1 text-[9px] font-medium text-forest">
-                  <Sparkles size={9} /> 94% match
-                  <span className="ml-1 rounded-full bg-sand px-1.5 py-0.5 text-[8px] font-normal text-muted">
-                    for your profile
-                  </span>
-                </p>
+                {user && (
+                  <p className="flex items-center gap-1 text-[9px] font-medium text-forest">
+                    <Sparkles size={9} /> 94% match
+                    <span className="ml-1 rounded-full bg-sand px-1.5 py-0.5 text-[8px] font-normal text-muted">
+                      for your profile
+                    </span>
+                  </p>
+                )}
                 <p className="mt-1 truncate text-[11.5px] font-medium">Sunlit S+1 near Ariana Centre</p>
                 <p className="text-[10px] text-muted">Ariana · 680 DT / month</p>
               </div>
@@ -378,9 +381,11 @@ export default function HomePage() {
                     className="flex items-center justify-between gap-3 rounded-lg border border-line-soft px-3 py-2.5 hover:bg-cream"
                   >
                     <span className="truncate text-[11.5px]">{listing.title}</span>
-                    <span className="shrink-0 rounded-full bg-forest px-2 py-0.5 text-[9.5px] text-white">
-                      {score}%
-                    </span>
+                    {user && (
+                      <span className="shrink-0 rounded-full bg-forest px-2 py-0.5 text-[9.5px] text-white">
+                        {score}%
+                      </span>
+                    )}
                   </Link>
                 ))}
               </div>
@@ -405,7 +410,7 @@ export default function HomePage() {
         </div>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {featured.map(({ listing, score }) => (
-            <ListingCard key={listing.id} listing={listing} score={score} />
+            <ListingCard key={listing.id} listing={listing} score={user ? score : undefined} />
           ))}
         </div>
       </section>

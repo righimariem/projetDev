@@ -30,6 +30,7 @@ export default function OwnerListings() {
   const user = useCurrentUser()
   const listings = useDemo((s) => s.listings)
   const alerts = useDemo((s) => s.alerts)
+  const setListingRented = useDemo((s) => s.setListingRented)
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState<(typeof tabs)[number][0]>('all')
   const [search, setSearch] = useState('')
@@ -121,11 +122,12 @@ export default function OwnerListings() {
       </div>
 
       <div className="card mt-4 overflow-hidden">
-        <div className="hidden grid-cols-[1fr_80px_70px_80px_150px_30px] gap-3 border-b border-line px-4 py-2.5 text-[8.5px] font-semibold tracking-[0.12em] text-muted uppercase md:grid">
+        <div className="hidden grid-cols-[1fr_80px_70px_80px_105px_130px_30px] gap-3 border-b border-line px-4 py-2.5 text-[8.5px] font-semibold tracking-[0.12em] text-muted uppercase md:grid">
           <span>Listing</span>
           <span>Rent</span>
           <span>Views</span>
           <span>Interested</span>
+          <span>Publication</span>
           <span>Status</span>
           <span />
         </div>
@@ -145,7 +147,7 @@ export default function OwnerListings() {
         {rows.map((l) => (
           <div
             key={l.id}
-            className="grid grid-cols-[1fr_30px] items-center gap-3 border-b border-line-soft px-4 py-3 last:border-0 md:grid-cols-[1fr_80px_70px_80px_150px_30px]"
+            className="grid grid-cols-[1fr_30px] items-center gap-3 border-b border-line-soft px-4 py-3 last:border-0 md:grid-cols-[1fr_80px_70px_80px_105px_130px_30px]"
           >
             <div className="flex min-w-0 items-center gap-3">
               <img src={l.photos[0]} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" />
@@ -161,8 +163,13 @@ export default function OwnerListings() {
                 <p className="truncate text-[9.5px] text-muted">
                   {l.neighbourhood}, {l.city} · {l.layout} · {l.surface} m²
                 </p>
-                <div className="mt-1 md:hidden">
+                <div className="mt-1 flex flex-wrap gap-1 md:hidden">
                   <StatusPill status={l.status} />
+                  {l.status === 'published' && (
+                    <Badge tone={l.rented ? 'rose' : 'green'}>
+                      {l.rented ? 'Rented' : 'Available'}
+                    </Badge>
+                  )}
                 </div>
               </div>
             </div>
@@ -176,6 +183,24 @@ export default function OwnerListings() {
             <div className="hidden md:block">
               <StatusPill status={l.status} />
               <p className="mt-0.5 text-[8.5px] text-muted-soft">Added {dateLabel(l.createdAt)}</p>
+            </div>
+            <div className="hidden md:block">
+              {l.status === 'published' ? (
+                <div className="flex flex-col items-start gap-1">
+                  <Badge tone={l.rented ? 'rose' : 'green'}>
+                    {l.rented ? 'Rented' : 'Available'}
+                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => void setListingRented(l.id, !l.rented)}
+                    className="text-[9px] font-medium text-forest hover:underline"
+                  >
+                    {l.rented ? 'Mark as available' : 'Mark as rented'}
+                  </button>
+                </div>
+              ) : (
+                <span className="text-[10px] text-muted-soft">—</span>
+              )}
             </div>
             <div className="relative">
               <button

@@ -2,7 +2,7 @@ import { LayoutGrid, List, MapPin, Plus, RotateCcw, Search, SlidersHorizontal, S
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { cn, money, moveInCost, scoreListing, TUNISIA_CITIES } from '../lib'
-import { useDemo } from '../store'
+import { useCurrentUser, useDemo } from '../store'
 import ListingCard from '../ListingCard'
 import { Badge, EmptyState, Field, Switch } from '../ui'
 
@@ -13,6 +13,7 @@ const types = ['Apartment', 'Studio', 'Villa', 'Room', 'House']
 export default function ExplorePage() {
   const listings = useDemo((s) => s.listings)
   const prefs = useDemo((s) => s.prefs)
+  const user = useCurrentUser()
   const [params, setParams] = useSearchParams()
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [sort, setSort] = useState('match')
@@ -93,7 +94,7 @@ export default function ExplorePage() {
 
   const matchingRows = (countDeposit: boolean) =>
     listings
-      .filter((l) => l.status === 'published')
+      .filter((l) => l.status === 'published' && !l.rented)
       .filter((l) => (city ? normalizeCity(l.city) === normalizeCity(city) : true))
       .filter((l) => (type ? l.type === type : true))
       .filter((l) => (bedrooms ? l.bedrooms >= Number(bedrooms) : true))
@@ -304,14 +305,16 @@ export default function ExplorePage() {
         </div>
       </div>
 
-      <div className="rounded-xl bg-sand/70 p-3">
-        <p className="flex items-center gap-1.5 text-[10.5px] font-medium text-forest">
-          <Sparkles size={11} /> AI matching active
-        </p>
-        <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
-          Every home is scored against your profile. The reasoning is on each listing.
-        </p>
-      </div>
+      {user && (
+        <div className="rounded-xl bg-sand/70 p-3">
+          <p className="flex items-center gap-1.5 text-[10.5px] font-medium text-forest">
+            <Sparkles size={11} /> AI matching active
+          </p>
+          <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
+            Every home is scored against your profile. The reasoning is on each listing.
+          </p>
+        </div>
+      )}
     </div>
   )
 
@@ -441,7 +444,7 @@ export default function ExplorePage() {
           ) : view === 'grid' ? (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {results.map(({ listing, score }) => (
-                <ListingCard key={listing.id} listing={listing} score={score} />
+                <ListingCard key={listing.id} listing={listing} score={user ? score : undefined} />
               ))}
             </div>
           ) : (
@@ -462,9 +465,11 @@ export default function ExplorePage() {
                       <p className="text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
                         {listing.type} · {listing.layout}
                       </p>
-                      <Badge tone="green">
-                        <Sparkles size={9} /> {score}% match
-                      </Badge>
+                      {user && (
+                        <Badge tone="green">
+                          <Sparkles size={9} /> {score}% match
+                        </Badge>
+                      )}
                     </div>
                     <p className="mt-1 truncate font-medium">{listing.title}</p>
                     <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">

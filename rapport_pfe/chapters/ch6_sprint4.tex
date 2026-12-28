@@ -1,0 +1,374 @@
+% =====================================================================
+%  Chapitre 6 — Sprint 4 : Intelligence artificielle et recherche intelligente
+% =====================================================================
+\chapter{Sprint 4 : Intelligence artificielle et recherche intelligente}
+\minitoc
+
+\section{Introduction}
+Ce chapitre présente le cœur \og intelligence artificielle\fg{} de HOMEY. Le quatrième sprint introduit trois briques complémentaires : l'estimation du prix d'un logement par apprentissage automatique (F6), la détection des prix potentiellement inhabituels (F7) et la recommandation personnalisée expliquée (F2 et F8). Le sprint met également en place l'analyse automatique d'une annonce au moment de sa soumission : prix estimé, incohérences, score de qualité. Ces fonctions s'appuient sur les données de la plateforme et sur des modèles entraînés et évalués dans le dépôt du projet.
+
+\section{Backlog du sprint}
+Le backlog du Sprint 4 est présenté dans le tableau~\ref{tab:backlog-s4}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.2cm}Xp{1.5cm}X@{}}
+\toprule
+\textbf{ID} & \textbf{User Story} & \textbf{ID Tâche} & \textbf{Tâches} \\
+\midrule
+F6 & Estimer le prix d'un logement à partir de ses caractéristiques (modèle de Machine Learning). & 6.A \newline 6.B \newline 6.C \newline 6.D & Construire le dataset (annonces réelles nettoyées + synthétique calibré). \newline Entraîner le modèle LightGBM et comparer 14 modèles. \newline Exposer \texttt{/estimate-price/} et intégrer l'estimation au formulaire d'annonce. \newline Tester la validation, l'ordre de grandeur et l'intervalle de prix. \\
+\addlinespace
+US6.2 & En tant que locataire, je veux recevoir des logements recommandés et classés selon mes besoins (F2). & 6.2.A \newline 6.2.B \newline 6.2.C & Implémenter le moteur de score pondéré et le modèle de matching entraîné. \newline Exposer \texttt{/recommendations/} et la page \og For you\fg{} . \newline Tester le classement et le score. \\
+\addlinespace
+US6.3 & En tant que locataire, je veux comprendre pourquoi un logement m'est recommandé (F8). & 6.3.A \newline 6.3.B & Produire une explication par critère (points, maximum, raison). \newline Afficher les explications dans l'interface. \\
+\addlinespace
+US5.4 & En tant que système, je veux lancer automatiquement l'analyse IA lors de la soumission d'une annonce. & 5.4.A \newline 5.4.B \newline 5.4.C & Créer le service d'analyse d'annonce. \newline Déclencher l'analyse à la création et à la soumission. \newline Tester l'enregistrement de l'analyse. \\
+\addlinespace
+US5.5 & En tant qu'administrateur, je veux être alerté lorsqu'un prix semble anormal. & 5.5.A \newline 5.5.B \newline 5.5.C & Implémenter la détection robuste par résidu et MAD. \newline Alimenter la file \texttt{AnomalyFlag} et la vue \texttt{/price-check/}. \newline Tester la détection d'un prix aberrant et l'absence de faux positif sur données normales. \\
+\bottomrule
+\end{tabularx}
+\caption{Backlog du Sprint 4}
+\label{tab:backlog-s4}
+\end{table}
+
+\section{Spécifications fonctionnelles}
+\subsection{Classification des cas d'utilisation par acteur}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Acteur} & \textbf{Cas d'utilisation} \\
+\midrule
+Visiteur & Estimer le prix d'un logement. \\
+\addlinespace
+Locataire & Recevoir des recommandations classées, comprendre les explications d'une recommandation, vérifier le prix d'une annonce. \\
+\addlinespace
+Propriétaire & Estimer le loyer de son bien, consulter l'analyse et le score de qualité de son annonce. \\
+\addlinespace
+Administrateur & Consulter et traiter les alertes de prix inhabituels et les incohérences. \\
+\bottomrule
+\end{tabularx}
+\caption{Classification des cas d'utilisation du Sprint 4}
+\label{tab:uc-s4}
+\end{table}
+
+\subsection{Étude des cas d'utilisation}
+La figure~\ref{fig:uc-s4} présente le diagramme de cas d'utilisation du Sprint 4.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[uc/.style={draw=homeydark, fill=white, ellipse, minimum width=6.4cm, minimum height=0.68cm, inner sep=2pt, font=\scriptsize}]
+\draw[draw=homeygreen, fill=homeycream, rounded corners=4pt] (1.4,-0.1) rectangle (11.4,-6.9);
+\node[font=\small\bfseries, text=homeygreen] at (6.4,-0.5) {HOMEY -- Sprint 4};
+\node[uc] (u1) at (6.4,-1.4) {Recevoir des recommandations classées (F2)};
+\node[uc] (u2) at (6.4,-2.35) {Comprendre une recommandation (F8)};
+\node[uc] (u3) at (6.4,-3.3) {Estimer le prix d'un logement (F6)};
+\node[uc] (u4) at (6.4,-4.25) {Consulter l'analyse de son annonce};
+\node[uc] (u5) at (6.4,-5.2) {Vérifier le prix d'une annonce};
+\node[uc] (u6) at (6.4,-6.15) {Consulter et traiter les alertes IA};
+\umlactor{loc}{(0,-2.1)}{Locataire}
+\umlactor{prop}{(0,-4.0)}{Propriétaire}
+\umlactor{admin}{(12.9,-6.15)}{Administrateur}
+% Liens locataire (bus x=2.4) : cas 1, 2 et 5
+\draw[homeygray] (0.3,-1.88) -- (2.4,-1.88);
+\draw[homeygray] (2.4,-1.4) -- (2.4,-5.2);
+\draw[homeygray] (2.4,-1.4) -- (u1.west);
+\draw[homeygray] (2.4,-2.35) -- (u2.west);
+\draw[homeygray] (2.4,-5.2) -- (u5.west);
+% Liens propriétaire : cas 3 et 4
+\draw[homeygray] (0.3,-3.78) -- (u3.west);
+\draw[homeygray] (0.3,-3.85) -- (u4.west);
+% Lien administrateur : cas 6
+\draw[homeygray] (12.6,-5.93) -- (u6.east);
+\end{tikzpicture}}
+\caption{Diagramme de cas d'utilisation du Sprint 4}
+\label{fig:uc-s4}
+\end{figure}
+
+Les tableaux~\ref{tab:uc-s4-estimation} et \ref{tab:uc-s4-reco} décrivent les deux cas d'utilisation principaux.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Estimer le prix d'un logement (F6) \\
+\midrule
+\textbf{Acteur} & Propriétaire, locataire ou visiteur \\
+\textbf{Pré-condition} & Aucune pour l'estimation ; le modèle est entraîné et disponible. \\
+\textbf{Post-condition} & Le système renvoie un prix estimé et une fourchette. \\
+\textbf{Scénario nominal} & 1. L'utilisateur saisit la ville, le type de bien, la surface, le nombre de chambres et de salles de bain, le caractère meublé, l'état et le nombre d'équipements. \newline
+2. Le frontend envoie les caractéristiques à \texttt{POST /api/v1/estimate-price/}. \newline
+3. Le backend construit les caractéristiques attendues par le modèle et applique le pipeline. \newline
+4. Le modèle renvoie le prix estimé, une fourchette (prix $\pm$ RMSE) et les métriques. \newline
+5. L'interface affiche l'estimation et, pour un propriétaire, un avis si le loyer saisi s'écarte de l'intervalle. \\
+\textbf{Scénario alternatif} & Le système refuse la requête si la surface est absente ou inférieure ou égale à zéro. Si le modèle est absent, l'API renvoie une erreur 503 et invite à lancer l'entraînement. \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Estimer le prix d'un logement (F6)\fg{} }
+\label{tab:uc-s4-estimation}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.0cm}X@{}}
+\toprule
+\textbf{Nom du cas} & Recevoir des recommandations expliquées (F2 / F8) \\
+\midrule
+\textbf{Acteur} & Locataire connecté \\
+\textbf{Pré-condition} & Le locataire possède un profil (préférences éventuellement partielles). \\
+\textbf{Post-condition} & Une liste de logements classés par score est affichée avec leurs explications. \\
+\textbf{Scénario nominal} & 1. Le locataire ouvre la page des recommandations. \newline
+2. Le backend lit son profil et les annonces actives. \newline
+3. Pour chaque annonce, le moteur calcule le score par critère (budget, ville, chambres, surface, équipements, disponibilité, type, meublé) et produit une explication par critère. \newline
+4. Si le modèle de matching est disponible, le score final utilise la prédiction du modèle ; les explications restent celles du moteur expert. \newline
+5. Un bonus comportemental de 5 points est ajouté pour les villes recherchées récemment ou favorites. \newline
+6. L'interface affiche les logements triés par score décroissant avec la liste \og Pourquoi ce logement ?\fg{} . \\
+\textbf{Scénario alternatif} & Un utilisateur non connecté reçoit une erreur d'authentification. Si le profil est incomplet, les critères non renseignés ne pénalisent pas le score et l'explication le précise (\og Budget non défini\fg{} , \og Aucune ville préférée\fg{} ). \\
+\bottomrule
+\end{tabularx}
+\caption{Description du cas d'utilisation \og Recevoir des recommandations expliquées (F2 / F8)\fg{} }
+\label{tab:uc-s4-reco}
+\end{table}
+
+\section{Conception}
+\subsection{Données et caractéristiques}
+Le modèle F6 est entraîné sur un jeu de données construit par le script \texttt{ml/datasets/synthetic.py}. Ce jeu combine trois sources :
+\begin{itemize}
+  \item les annonces actives de la base de données ;
+  \item un jeu d'annonces réelles nettoyées (\texttt{homey\_f6\_clean.csv}) : sur 3327 lignes initiales, 2315 ont été conservées après nettoyage (545 annonces réelles et 1770 annonces synthétiques), avec suppression des surfaces absentes, des prix hors bornes, des doublons et des villes hors marché ;
+  \item un générateur synthétique calibré sur les prix tunisiens : le prix dépend d'un prix au m\textsuperscript{2} par ville, du type de bien, de l'état, du caractère meublé, du nombre d'équipements et du nombre de chambres, avec un bruit gaussien de 8~\%. Ce générateur rend l'expérimentation reproductible en l'absence de données publiques exhaustives sur le marché tunisien.
+\end{itemize}
+
+Le jeu final contient \textbf{3103 échantillons}, dont 621 forment le jeu de test (découpage 80/20, graine 42). Le prix médian est de 1094 DT. Les variables utilisées sont présentées dans le tableau~\ref{tab:features-f6}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.2cm}p{2.2cm}X@{}}
+\toprule
+\textbf{Variable} & \textbf{Type} & \textbf{Rôle} \\
+\midrule
+\texttt{ville} & Catégorielle & Localisation du bien (Tunis, Ariana, La Marsa, Sfax, Sousse, Monastir, Bizerte, Gabès, Nabeul, Djerba\ldots). \\
+\texttt{type} & Catégorielle & Appartement, maison ou chambre. \\
+\texttt{etat} & Catégorielle & Neuf, bon état ou à rénover. \\
+\texttt{meuble} & Booléenne & Bien meublé ou non. \\
+\texttt{surface} & Numérique & Surface en m\textsuperscript{2}. \\
+\texttt{chambres}, \texttt{sdb} & Numériques & Nombre de chambres et de salles de bain. \\
+\texttt{nb\_equipements} & Numérique & Nombre d'équipements renseignés. \\
+\texttt{age\_annonces\_ville} & Numérique & Ancienneté moyenne des annonces dans la ville. \\
+\texttt{prix} & Cible & Loyer mensuel en dinars (DT). \\
+\bottomrule
+\end{tabularx}
+\caption{Variables du modèle d'estimation de prix (F6)}
+\label{tab:features-f6}
+\end{table}
+
+\subsection{Modèle d'estimation de prix (F6)}
+Le pipeline d'entraînement est défini dans \texttt{ml/training/train\_f6.py}. Il enchaîne :
+\begin{enumerate}
+  \item un prétraitement \texttt{ColumnTransformer} : encodage one-hot des variables catégorielles et passage direct des variables numériques ;
+  \item un régresseur par arbres boostés (\texttt{LGBMRegressor}) avec 300 estimateurs, un taux d'apprentissage de 0,05 et 31 feuilles ;
+  \item une transformation de la cible en \texttt{log1p} et un retour par \texttt{expm1}, afin d'éviter le biais de régression vers la moyenne sur les biens chers.
+\end{enumerate}
+
+Le modèle exporté est enregistré dans \texttt{ml/models/prix.joblib}, accompagné de \texttt{prix\_meta.json} qui contient sa version, ses métriques et ses variables. Les performances mesurées sur le jeu de test sont présentées dans le tableau~\ref{tab:metriques-f6}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Métrique} & \textbf{Valeur} \\
+\midrule
+Échantillons d'entraînement (total / test) & 3103 / 621 \\
+Prix médian & 1094 DT \\
+Erreur absolue moyenne (MAE) & 178,06 DT \\
+Erreur quadratique moyenne (RMSE) & 315,70 DT \\
+Coefficient de détermination ($R^2$) & 0,8844 \\
+MAE en pourcentage du prix médian & 16,28 \% \\
+\bottomrule
+\end{tabular}
+\caption{Métriques du modèle d'estimation de prix déployé}
+\label{tab:metriques-f6}
+\end{table}
+
+Un benchmark comparant 14 modèles (gradient boosting, histogram gradient boosting, LightGBM, Extra Trees, Random Forest, Ridge, régression linéaire, ElasticNet, SVR, Lasso, arbre de décision, KNN et modèle naïf) a été réalisé avec une validation croisée à 5 plis et une graine fixée à 42. Les figures~\ref{fig:bench-mae} et~\ref{fig:bench-importance} présentent la comparaison des erreurs et l'importance des variables pour le meilleur modèle du benchmark.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{ml_benchmark_mae.png}
+\caption{Comparaison des modèles F6 par MAE en validation croisée (DT/mois)}
+\label{fig:bench-mae}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{ml_benchmark_importance.png}
+\caption{Importance des variables pour le modèle de gradient boosting}
+\label{fig:bench-importance}
+\end{figure}
+
+Le classement montre que les trois familles d'arbres boostés arrivent en tête : gradient boosting (156,22 DT de MAE en validation croisée), histogram gradient boosting (159,98 DT) et LightGBM (160,98 DT), très loin devant le modèle naïf (688,90 DT). LightGBM est retenu pour l'application en raison de sa rapidité, de sa cohérence avec le pipeline d'entraînement et de ses métriques sur le jeu de test. La variable la plus influente est la surface, suivie du type de bien, de la ville et du nombre de chambres, ce qui correspond aux intuitions du marché immobilier.
+
+\paragraph{Lecture critique.}
+Le jeu de données est majoritairement synthétique : les scores mesurent d'abord la capacité du modèle à retrouver la structure de prix définie par le générateur. L'objectif initial ($MAE < 12\,\%$ du prix médian et $R^2 > 0{,}7$) est partiellement atteint : le $R^2$ dépasse largement 0,7, mais la MAE représente 16,28 \% du prix médian. Le pipeline est toutefois conçu pour être réentraîné sur de vraies annonces dès qu'un volume suffisant sera disponible, sans changer le code de l'application.
+
+\subsection{Détection des prix inhabituels (F7)}
+La détection d'anomalies repose sur les résidus du modèle F6. Pour un logement donné, le système calcule l'écart entre le prix demandé et le prix estimé, puis normalise les résidus par l'écart absolu médian (MAD) :
+\[
+  r_i = \text{prix}_i - \widehat{\text{prix}}_i, \qquad
+  \text{score}_i = \frac{|r_i|}{1{,}4826 \times \mathrm{MAD}}, \qquad
+  \mathrm{MAD} = \mathrm{médiane}(|r_i - \mathrm{médiane}(r)|).
+\]
+Un logement est signalé si $\text{score}_i > 4$ \emph{et} si l'écart relatif dépasse 50 \% :
+\[
+  \left|\frac{\text{prix}_i - \widehat{\text{prix}}_i}{\widehat{\text{prix}}_i}\right| > 50\,\%.
+\]
+Le facteur 1,4826 rend l'échelle MAD comparable à un écart-type pour une distribution normale, tandis que la médiane reste robuste aux valeurs extrêmes. Le message affiché est toujours \og Prix potentiellement inhabituel — vérification recommandée\fg. Le système ne parle jamais de fraude : il signale un écart qui mérite l'attention d'un humain, et l'administrateur décide après vérification. Chaque signal alimente la file \texttt{AnomalyFlag} avec les statuts \emph{à vérifier}, \emph{en revue} et \emph{vérifié}.
+
+\subsection{Recommandation (F2) et explication (F8)}
+Le moteur de recommandation est un score pondéré sur 100 points, défini dans \texttt{ml/services/reco.py}. Les poids des critères sont donnés dans le tableau~\ref{tab:poids-f2}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}p{1.4cm}X@{}}
+\toprule
+\textbf{Critère} & \textbf{Poids} & \textbf{Règle appliquée} \\
+\midrule
+Budget & 30 & Score maximal si le prix est dans la fourchette ; pénalité proportionnelle à l'écart sinon. \\
+Localisation & 15 & Ville identique ou aucune ville préférée : score maximal ; sinon 0. \\
+Chambres & 12 & Nombre de chambres suffisant ou pas de contrainte ; sinon pénalité proportionnelle. \\
+Surface & 10 & Surface supérieure ou égale au minimum souhaité ; sinon pénalité proportionnelle. \\
+Équipements & 13 & Proportion des équipements demandés présents dans l'annonce. \\
+Disponibilité & 10 & Logement disponible à la date souhaitée ; 70~\% si la date n'est pas précisée. \\
+Type et meublé & 5 + 5 & Type affiché ; bonus si le bien meublé correspond au souhait. \\
+\bottomrule
+\end{tabularx}
+\caption{Poids des critères de la recommandation F2}
+\label{tab:poids-f2}
+\end{table}
+
+Chaque critère produit une ligne d'explication structurée \texttt{\{critere, points, points\_max, satisfait, raison\}}. Par exemple : \og Budget : 680 DT $\leq$ votre budget max (900 DT)\fg{} , \og Localisation : à Ariana, la localisation recherchée\fg{} , \og Équipements : 2/2 équipements recherchés présents\fg{} . L'explication n'est donc pas décorative : elle est calculée en même temps que le score et affichée à l'utilisateur (F8).
+
+En complément, un modèle supervisé de matching (F2 et F4) est entraîné sur les paires profil--annonce et profil--profil. Les étiquettes d'apprentissage sont les scores du moteur expert explicable, ce qui permet au modèle d'apprendre une fonction de compatibilité non linéaire tout en conservant les explications du moteur expert. Les résultats sont détaillés dans le chapitre~7 (Sprint 5), où le matching est utilisé pour les colocataires.
+
+\subsection{Diagrammes de séquence}
+La figure~\ref{fig:seq-s4-estimation} décrit l'estimation d'un prix.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Utilisateur};
+\node[pbox] (fe) at (4.2,0) {Frontend React};
+\node[pbox] (api) at (8.4,0) {API Django};
+\node[pbox] (ml) at (12.6,0) {Service F6};
+\foreach \n in {u,fe,api,ml} { \draw[dashed, homeygray] (\n.south) -- ++(0,-6.3); }
+\seqmsg{u}{fe}{0.9}{saisit ville, surface, chambres, équipements}
+\seqmsg{fe}{api}{1.7}{POST /api/v1/estimate-price/}
+\seqmsg{api}{ml}{2.5}{estimer(caractéristiques)}
+\seqmsg{ml}{api}{3.3}{prix estimé + intervalle (prix $\pm$ RMSE)}
+\seqself{api}{3.9}{enregistre les\\métriques du modèle}
+\seqmsg{api}{fe}{4.9}{200 : prix\_estime, intervalle, métriques}
+\seqmsg{fe}{u}{5.7}{affiche l'estimation et l'avis de prix}
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Estimer le prix d'un logement (F6)\fg{} }
+\label{fig:seq-s4-estimation}
+\end{figure}
+
+La figure~\ref{fig:seq-s4-reco} décrit la génération des recommandations expliquées.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[pbox] (u) at (0,0) {Locataire};
+\node[pbox] (fe) at (4.0,0) {Frontend React};
+\node[pbox] (api) at (8.0,0) {API Django};
+\node[pbox] (ml) at (11.8,0) {Service F2/F8};
+\node[pbox] (db) at (15.6,0) {PostgreSQL};
+\foreach \n in {u,fe,api,ml,db} { \draw[dashed, homeygray] (\n.south) -- ++(0,-9.5); }
+\seqmsg{u}{fe}{0.9}{ouvre la page des recommandations}
+\seqmsg{fe}{api}{1.7}{GET /api/v1/recommendations/?limit=10}
+\seqmsg{api}{db}{2.5}{lit le profil locataire et les annonces actives}
+\seqmsg{api}{ml}{3.3}{score\_logement(profil, annonce) pour chaque annonce}
+\seqret{ml}{api}{4.1}{score + explications par critère}
+\seqmsg{api}{ml}{4.9}{scorer\_logements(profil, annonces) (modèle ML)}
+\seqret{ml}{api}{5.7}{scores ML ; repli sur le score expert si absent}
+\seqmsg{api}{db}{6.5}{lit les recherches récentes et les favoris}
+\seqret{db}{api}{7.3}{villes comportementales (+5 points)}
+\seqmsg{api}{fe}{8.1}{200 : résultats triés + explications}
+\seqmsg{fe}{u}{8.9}{affiche le score et la liste des raisons}
+\end{tikzpicture}}
+\caption{Diagramme de séquence \og Recommander des logements (F2 / F8)\fg{} }
+\label{fig:seq-s4-reco}
+\end{figure}
+
+\subsection{Diagramme de classes}
+La figure~\ref{fig:cls-s4} présente les classes liées à l'analyse et au suivi des modèles.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\umlclass{log}{at (-5.0,-2.2)}{%
+\textbf{Logement} \\ \hline
++ id : entier \\ + prix : entier \\ + ville : texte \\ + surface : entier \\ + chambres : entier \\ + statut : \ldots}
+\umlclass{mv}{at (-5.0,2.2)}{%
+\textbf{ModelVersion} \\ \hline
++ id : entier \\ + nom : prix | anomalie | reco \\ + version : texte \\ + chemin : texte \\ + metriques : JSON \\ + actif : booléen \\ + entraine\_le : date}
+\umlclass{aa}{at (3.2,2.2)}{%
+\textbf{AnnonceAnalyse} \\ \hline
++ id : entier \\ + prix\_estime : entier \\ + flag\_anomalie : booléen \\ + message\_anomalie : texte \\ + incoherences : JSON \\ + score\_qualite : 0..100 \\ + points\_forts, points\_faibles : JSON \\ + modele\_version : texte \\ + analyse\_le : date}
+\umlclass{al}{at (3.2,-2.2)}{%
+\textbf{AnomalyFlag} \\ \hline
++ id : entier \\ + prix\_predit : entier \\ + ecart\_pct : réel \\ + message : texte \\ + statut : a\_verifier | en\_revue \\ + statut : valide \\ + traite\_par : utilisateur \\ + created\_at : date}
+\umlclass{rec}{at (3.2,-5.7)}{%
+\textbf{Recherche} \\ \hline
++ id : entier \\ + requete : texte \\ + filtres : JSON \\ + nb\_resultats : entier \\ + created\_at : date}
+\draw[thick, homeydark] (log.east) -- node[pos=0.25, above, font=\tiny]{1} node[pos=0.75, above, font=\tiny]{0..*} (al.west);
+\draw[thick, homeydark] ([yshift=0.2cm]log.east) -- ++(0.9,0) |- node[pos=0.9, above, font=\tiny]{0..1} (aa.west);
+\node[font=\scriptsize, text=homeygray, text width=4.2cm, align=left] at (-5.0,-5.7) {Une annonce possède au plus une analyse et plusieurs alertes. Une recherche alimente le profil comportemental du locataire.};
+\end{tikzpicture}
+\caption{Diagramme de classes du Sprint 4}
+\label{fig:cls-s4}
+\end{figure}
+
+\section{Interfaces}
+\paragraph{Page des fonctions IA.}
+La figure~\ref{fig:ui-ai-features} présente la page \og AI Features\fg{} de HOMEY. Elle explique les six briques visibles par l'utilisateur (recommandation, matching de colocataires, matching de groupe, estimation de prix, détection d'anomalies, explication) et propose un estimateur de loyer interactif : ville, surface, chambres, équipements, avec affichage du prix estimé, de la fourchette et de la confiance du modèle.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{ai-features.jpg}
+\caption{Page \og AI Features\fg{} : estimation de prix et explication des briques}
+\label{fig:ui-ai-features}
+\end{figure}
+
+\paragraph{Score et explications dans la recherche.}
+La figure~\ref{fig:ui-score} reprend la carte d'une annonce dans la page d'exploration : le score de compatibilité est affiché avec un badge et les raisons sont détaillées sur la fiche du logement. Cette présentation matérialise le principe F8 : aucun score n'est affiché sans explication.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{explore.jpg}
+\caption{Score de compatibilité affiché sur les cartes de logements}
+\label{fig:ui-score}
+\end{figure}
+
+\paragraph{Alertes de prix dans l'administration.}
+La figure~\ref{fig:ui-admin-alerts-s4} rappelle la file des alertes : chaque prix inhabituel est présenté avec le logement concerné, le message non accusateur et les actions de vérification.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{admin-alerts.jpg}
+\caption{File des alertes de prix inhabituels (F7)}
+\label{fig:ui-admin-alerts-s4}
+\end{figure}
+
+\section{Conclusion}
+Ce sprint a intégré les premières briques d'intelligence artificielle de HOMEY : estimation du prix par LightGBM (F6), détection des prix inhabituels par résidu et MAD (F7), recommandation personnalisée expliquée (F2 et F8) et analyse automatique des annonces. Les modèles sont entraînés dans le dépôt, versionnés et remplaçables ; l'application fonctionne même lorsqu'un modèle est absent, grâce au repli sur le moteur expert explicable. Le sprint suivant étend ces mécanismes à la colocation et à la communication.

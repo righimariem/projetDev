@@ -76,7 +76,8 @@ def _score_budget(prix: int, profil) -> tuple[int, str]:
     # 0 vaut « non renseigné » : évite les comparaisons int/None.
     bmin, bmax = profil.budget_min or None, profil.budget_max or None
     if bmin is None and bmax is None:
-        return total, 'Budget non défini — annonce prise telle quelle'
+        # Critère non renseigné : points neutres (pas un match parfait).
+        return round(total * 0.6), 'Budget non défini — annonce prise telle quelle'
     if bmax and bmin:
         if bmin <= prix <= bmax:
             return total, f'{prix} DT dans votre budget ({bmin}–{bmax} DT)'
@@ -99,18 +100,23 @@ def _score_budget(prix: int, profil) -> tuple[int, str]:
 
 def _score_ville(ville: str, profil) -> tuple[int, str]:
     total = POIDS['ville']
-    if not profil.ville:
-        return total, 'Aucune ville préférée — pas de contrainte de localisation'
-    if ville.lower() == profil.ville.lower():
+    # Un groupe peut chercher dans plusieurs villes (une par membre).
+    villes = getattr(profil, 'villes', None)
+    if villes is None:
+        villes = [profil.ville] if getattr(profil, 'ville', '') else []
+    villes = [v for v in villes if v]
+    if not villes:
+        return round(total * 0.6), 'Aucune ville préférée — pas de contrainte de localisation'
+    if any(ville.lower() == v.lower() for v in villes):
         return total, f'À {ville}, la localisation recherchée'
-    return 0, f'À {ville} (vous cherchez {profil.ville})'
+    return 0, f'À {ville} (vous cherchez {", ".join(villes)})'
 
 
 def _score_chambres(chambres: int, profil) -> tuple[int, str]:
     total = POIDS['chambres']
     req = profil.chambres_souhaitees
     if not req:
-        return total, 'Nombre de chambres sans contrainte'
+        return round(total * 0.6), 'Nombre de chambres sans contrainte'
     if chambres >= req:
         return total, f'{chambres} chambres (≥ {req} demandées)'
     return round(total * max(0, 1 - (req - chambres) / max(req, 1))), \
@@ -121,7 +127,7 @@ def _score_surface(surface: int, profil) -> tuple[int, str]:
     total = POIDS['surface']
     smin = profil.surface_min
     if not smin:
-        return total, 'Surface sans contrainte'
+        return round(total * 0.6), 'Surface sans contrainte'
     if surface >= smin:
         return total, f'{surface} m² ≥ {smin} m² souhaités'
     return round(total * max(0, 1 - (smin - surface) / max(smin, 1))), \
@@ -131,7 +137,7 @@ def _score_surface(surface: int, profil) -> tuple[int, str]:
 def _score_equipements(logement: Logement, profils_equips: set[str]) -> tuple[int, str]:
     total = POIDS['equipements']
     if not profils_equips:
-        return total, 'Aucun équipement exigé'
+        return round(total * 0.6), 'Aucun équipement exigé'
     possedes = {e.nom.lower() for e in logement.equipements.all()}
     voulus = {e.lower() for e in profils_equips}
     n = len(voulus & possedes)
@@ -146,7 +152,7 @@ def _score_equipements(logement: Logement, profils_equips: set[str]) -> tuple[in
 def _score_dispo(logement: Logement, profil) -> tuple[int, str]:
     total = POIDS['disponibilite']
     if not profil.disponibilite:
-        return total, 'Date de disponibilité sans contrainte'
+        return round(total * 0.6), 'Date de disponibilité sans contrainte'
     if logement.disponible_de and logement.disponible_de <= profil.disponibilite:
         return total, f'Disponible au {logement.disponible_de:%d/%m/%Y} (votre date)'
     if not logement.disponible_de:
@@ -159,12 +165,15 @@ def _score_type_meuble(logement: Logement, profil) -> list[tuple[str, int, str, 
     res = []
     res.append(('Type', POIDS['type'], f'Type : {logement.get_type_display()}', POIDS['type']))
     total = POIDS['meuble']
-    if profil.mode_recherche and logement.meuble:
-        res.append(('Meublé', total, 'Meublé comme souhaité', total))
-    elif not profil.mode_recherche:
-        res.append(('Meublé', total, 'Meublé indifférent', total))
+    pref = getattr(profil, 'meuble', None)
+    if pref is None:
+        res.append(('Meublé', round(total * 0.6), 'Meublé sans préférence', total))
+    elif bool(pref) == bool(logement.meuble):
+        res.append(('Meublé', total,
+                    'Meublé comme souhaité' if logement.meuble else 'Non meublé comme souhaité',
+                    total))
     else:
-        res.append(('Meublé', 0 if logement.meuble else total,
+        res.append(('Meublé', 0,
                     'Meublé' if logement.meuble else 'Non meublé', total))
     return res
 

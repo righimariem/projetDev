@@ -10,6 +10,7 @@ import ExplorePage from './homey/pages/Explore'
 import ListingDetailPage from './homey/pages/ListingDetail'
 import AiSearchPage from './homey/pages/AiSearch'
 import RoommatesPage from './homey/pages/Roommates'
+import GroupsPage from './homey/pages/Groups'
 import AiFeaturesPage from './homey/pages/AiFeatures'
 import HowItWorksPage from './homey/pages/HowItWorks'
 import { LoginPage, RegisterPage } from './homey/pages/Auth'
@@ -38,10 +39,15 @@ const queryClient = new QueryClient({
 })
 
 function ScrollToTop() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   useEffect(() => {
+    // Certaines pages (modales, chat) bloquent le scroll du body : on le rend
+    // toujours au changement de page pour éviter une page figée.
+    if (document.body.style.overflow === 'hidden') document.body.style.overflow = ''
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
-  }, [pathname])
+    document.documentElement.scrollTop = 0
+    document.body.scrollTop = 0
+  }, [pathname, search])
   return null
 }
 
@@ -91,6 +97,7 @@ export default function App() {
             <Route path="/properties/:id" element={<ListingDetailPage />} />
             <Route path="/search/ai" element={<AiSearchPage />} />
             <Route path="/roommates" element={<RoommatesPage />} />
+            <Route path="/groups" element={<GroupsPage />} />
             <Route path="/ai-features" element={<AiFeaturesPage />} />
             <Route path="/how-it-works" element={<HowItWorksPage />} />
             <Route path="/messages" element={<MessagesPage />} />

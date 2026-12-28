@@ -47,7 +47,7 @@ export default function MessagesPage() {
             listing: listings.find((l) => l.id === c.listingId),
           }
         })
-        .filter((c) => c.others.length > 0)
+        .filter((c) => c.isGroup || c.others.length > 0)
         .filter((c) =>
           search
             ? `${c.title} ${c.listing?.title ?? ''} ${c.others.map((o) => o.name).join(' ')}`
@@ -64,6 +64,10 @@ export default function MessagesPage() {
     if (active) markRead(active.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id])
+
+  useEffect(() => {
+    void refreshConversations()
+  }, [refreshConversations])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
